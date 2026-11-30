@@ -4,3 +4,4 @@ _site/
 tests/shots/
 *.webm
 __pycache__/
+dist/

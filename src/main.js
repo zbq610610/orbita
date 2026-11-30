@@ -5,6 +5,7 @@ import { update, switchRing, dyingTick, fx, start, startTut } from './game.js';
 import { resize, draw } from './render.js';
 import { refreshHome, hudTick, pause, resume, goHome, dailySign, recall, dailyUI, challengeUI, passUI, taskUI, collectUI, menuUI } from './ui.js';
 import { decode } from './ghost.js';
+import { sessionStart, track } from './metrics.js';
 
 applySkin();
 addEventListener('resize', resize); resize();
@@ -26,8 +27,8 @@ function loop(t) {
 requestAnimationFrame(loop);
 
 // 输入
-const cv = $('#c');
-cv.addEventListener('pointerdown', e => { e.preventDefault(); if (G.mode === 'play') switchRing(); });
+const stage = $('#c');
+stage.addEventListener('pointerdown', e => { e.preventDefault(); if (G.mode === 'play') switchRing(); });
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); if (G.mode === 'play') switchRing(); else if (G.mode === 'paused') resume(); }
@@ -52,7 +53,7 @@ $('#taskBtn').onclick = taskUI;
 $('#colBtn').onclick = () => collectUI();
 $('#menuBtn').onclick = menuUI;
 $('#pauseBtn').onclick = pause;
-$('#skipBtn').onclick = () => { S.tut = true; save(); start(S.sel); };
+$('#skipBtn').onclick = () => { track('tut_skip', { step: G.tutI }); S.tut = true; save(); start(S.sel); };
 
 refreshHome();
 
@@ -60,6 +61,7 @@ refreshHome();
 const h = location.hash;
 if (/debug|demo/.test(h)) window.__o = { G, S, start, startTut, goHome };
 const ch = /^#c1-/.test(h) ? decode(h) : null;
+sessionStart(ch ? 'challenge' : 'direct');
 addEventListener('hashchange', () => { const c = /^#c1-/.test(location.hash) ? decode(location.hash) : null; if (c && (G.mode === 'idle' || G.mode === 'over')) challengeUI(c); });
 setTimeout(() => {
   if (ch) { challengeUI(ch); return; }

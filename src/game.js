@@ -4,6 +4,7 @@ import { audio, tone, note, arp, sweep, vib, musicOn, musicOff } from './audio.j
 import { initDirector, feel, tensionAt, omegaFor, directorTick } from './ai/director.js';
 import { recSwitch, ghostAt } from './ghost.js';
 import { toast, banner, enterGame, cap, reviveFlow, rushDone, finishTut, hideSkip, glowDirector } from './ui.js';
+import { track } from './metrics.js';
 
 export const EVENTS = [
   { id: 'dust', n: '光尘潮', d: '光尘大量涌现' },
@@ -40,6 +41,7 @@ export function reset(kind, opt = {}) {
 export function start(kind, opt = {}) {
   if (!S.tut && kind !== 'tut' && kind !== 'challenge' && !opt.auto) { startTut([kind, opt]); return; }
   reset(kind, opt);
+  track('start', { mode: kind, diff: G.dd.id });
   if (kind === 'zen') toast('禅境：没有光障，跟着旋律收集光尘');
   else if (kind === 'rush') toast(`疾光 · ${G.dd.n}：60 秒内尽可能多地收集光尘`);
   else if (G.coach) toast('轻触屏幕切换轨道，避开骨白色光障');
@@ -211,7 +213,7 @@ export const TUT = [
   { t: '流光', s: '共鸣达到 15，进入「流光」：无敌，撞碎光障还能得分。已为你积攒 11 共鸣。', setup() { G.shield = false; G.mag = 0; G.slw = 0; G.combo = 11; const rg = 1 - G.to, a = G.theta + 2.3; addMotes(rg, a, a + .4, 4); addBar(0, a + .75, a + 1.35, { nohint: 1 }); addBar(1, a + .75, a + 1.35, { nohint: 1 }); return { end: a + 1.35, need: () => G.smash >= 1 }; } },
   { t: 'AI 导演', s: '从现在起，它会读取你的每一次闪避，实时调整节奏、编排星象事件。它不想让你输，只想让你一直留在心流里。', btn: '进入光轨', setup() { glowDirector(); hideSkip(); return { final: true }; } }
 ];
-export function startTut(next) { reset('tut'); G.next = next || null; G.tutWait = 1.2; cap(-1, '入轨须知', '一根手指，两条轨道。八个片刻，学会全部。'); tone(note(5), 1, 'sine', .08); }
+export function startTut(next) { reset('tut'); G.next = next || null; track('tut_start'); G.tutWait = 1.2; cap(-1, '入轨须知', '一根手指，两条轨道。八个片刻，学会全部。'); tone(note(5), 1, 'sine', .08); }
 function tutSetup() {
   G.objs = []; G.tg = 0; G.tp = 0; G.smash = 0; G.stMax = 0; G.bullet = false; G.fever = 0; G.combo = 0;
   const s = TUT[G.tutI]; G.st = s.setup();
@@ -238,5 +240,5 @@ function tutHit(px, py) {
   G.objs = []; G.st = null; G.retry = true; G.tutWait = .9; G.inv = 1.2; G.combo = 0;
   cap(G.tutI, '差一点', '光障是骨白色的。别着急，再来一次。');
 }
-function tutNext() { G.st = null; G.tutI++; arp(5); cap(G.tutI - 1, '很好', ''); G.tutWait = 1.1; }
+function tutNext() { G.st = null; G.tutI++; track('tut_step', { step: G.tutI }); arp(5); cap(G.tutI - 1, '很好', ''); G.tutWait = 1.1; }
 export { musicOff };

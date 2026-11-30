@@ -6,6 +6,7 @@ import { decideRevive, decideDouble, feedback, impression, stats } from './ai/mo
 import { onRevive, learnSkill, nextStartT } from './ai/director.js';
 import { dailyTitle, review, llmReview, usingLLM } from './ai/writer.js';
 import { encode, decode, linkFor } from './ghost.js';
+import { track, adOffer, summary, exportJSON, clearMetrics, PLACEMENTS, ECPM_ASSUMED } from './metrics.js';
 
 const layer = $('#layer');
 export const show = s => $(s).classList.remove('hide');
@@ -19,13 +20,14 @@ const owned = s => S.owned.includes(s.id) || (s.ad && S.adSkin >= s.ad);
 const DT = dailyTitle();
 
 /* ---------- 激励视频（演示占位） ---------- */
-export function watchAd(label, onReward, onCancel) {
+export function watchAd(label, onReward, onCancel, pl = 'other') {
+  track('ad_click', { pl });
   const el = document.createElement('div'); el.id = 'ad';
   el.innerHTML = `<div class="adtop"><span>赞助内容 · 演示广告</span><button class="pill" id="adX">关闭 · 放弃奖励</button></div><div class="blob"></div><h4>激励视频广告位</h4><p>正式版接入 微信 / 抖音小游戏激励视频 SDK<br>完整观看即可获得：${esc(label)}</p><div class="ring" id="adRing" style="margin-top:22px"><svg width="64" height="64"><circle cx="32" cy="32" r="28" stroke="rgba(232,240,236,.12)" stroke-width="3" fill="none"/><circle id="adArc" cx="32" cy="32" r="28" stroke="var(--acc)" stroke-width="3" fill="none" stroke-dasharray="176" stroke-dashoffset="176" stroke-linecap="round" style="transition:stroke-dashoffset 1s linear"/></svg><span id="adN" class="num">5</span></div><button class="btn pri hide" id="adOk" style="margin-top:14px">领取奖励</button>`;
   document.body.appendChild(el); let n = 5; setDuck(true);
   requestAnimationFrame(() => requestAnimationFrame(() => { const a = $('#adArc'); if (a) a.style.strokeDashoffset = 176 * 4 / 5; }));
   const iv = setInterval(() => { n--; $('#adN').textContent = Math.max(n, 0); $('#adArc').style.strokeDashoffset = 176 * Math.max(0, n - 1) / 5; if (n <= 0) { clearInterval(iv); hide('#adRing'); show('#adOk'); $('#adX').textContent = '关闭'; } }, 1000);
-  const done = ok => { clearInterval(iv); el.remove(); setDuck(false); if (ok) { S.ads++; S.adSkin++; impression(); save(); onReward(); refreshHome(); } else if (onCancel) onCancel(); };
+  const done = ok => { clearInterval(iv); el.remove(); setDuck(false); if (ok) { track('ad_done', { pl }); S.ads++; S.adSkin++; impression(); save(); onReward(); refreshHome(); } else { track('ad_quit', { pl }); if (onCancel) onCancel(); } };
   $('#adX').onclick = () => done(n <= 0); $('#adOk').onclick = () => done(true);
 }
 
@@ -80,7 +82,7 @@ export function cap(i, t, s, btn) {
 export function glowDirector() { show('#dir'); $('#dir').classList.add('glow'); }
 export function hideSkip() { hide('#skipBtn'); }
 export function finishTut() {
-  const first = !S.tut; S.tut = true; if (first) { S.dust += 100; save(); }
+  const first = !S.tut; S.tut = true; track('tut_done'); if (first) { S.dust += 100; save(); }
   const nx = G.next; if (nx) start(nx[0], nx[1]); else start(S.sel === 'zen' ? 'classic' : S.sel); if (first) setTimeout(() => toast('教程完成 · 奖励 100 光尘'), 2600);
 }
 
@@ -101,13 +103,15 @@ export function reviveFlow() {
   if (G.revived || !(G.kind === 'classic' || G.det)) { finish(); return; }
   const best = G.daily ? (S.daily[TODAY] || 0) : G.kind === 'challenge' ? (G.ghost ? G.ghost.score : 0) : S.bests.classic;
   const d = decideRevive({ score: G.score, best, t: G.t, det: G.det, dust: S.dust });
+  track('revive_dec', { action: d.action, p: +d.p.toFixed(3) });
   if (d.action === 'none') { finish(); return; }
   const ad = d.action === 'ad' || d.action === 'both', pay = d.action === 'dust' || d.action === 'both';
   const m = modal(`<h2 style="text-align:center">再续一轨？</h2><p class="sub" style="text-align:center">当前 ${G.score} 分${best > G.score ? ` · 距${G.kind === 'challenge' ? '对手' : '最佳'} ${best - G.score} 分` : ''}</p>${ring('rv')}
   <div class="acts">${ad ? '<button class="btn pri ad" id="rvAd">看广告 · 免费复活</button>' : ''}${pay ? `<button class="btn ${ad ? 'gho' : 'pri'}" id="rvPay">花费 120 光尘复活</button>` : ''}<button class="lnk" id="rvNo">放弃，查看结算</button></div>`);
+  if (ad) adOffer('revive');
   const iv = countdown('rv', () => { feedback(d, false); finish(); });
   m.querySelector('#rvNo').onclick = () => { clearInterval(iv); feedback(d, false); finish(); };
-  if (ad) m.querySelector('#rvAd').onclick = () => { clearInterval(iv); watchAd('立即复活 + 2 秒无敌', () => { feedback(d, true); doRevive(); }, () => { feedback(d, false); finish(); }); };
+  if (ad) m.querySelector('#rvAd').onclick = () => { clearInterval(iv); watchAd('立即复活 + 2 秒无敌', () => { feedback(d, true); doRevive(); }, () => { feedback(d, false); finish(); }, 'revive'); };
   if (pay) m.querySelector('#rvPay').onclick = () => { clearInterval(iv); feedback(d, false); S.dust -= 120; save(); doRevive(); };
 }
 function doRevive() { closeAll(); revive(); onRevive(); toast(G.det ? '已复活 · 同图挑战继续' : 'AI 导演：已为你降低张力，重新找回节奏'); }
@@ -150,6 +154,7 @@ export function finish() {
   const achGot = checkAch({ kind: G.kind, score: G.score, fevers: G.fevers, near: G.near, maxCombo: G.maxCombo, smash: G.smash, t: G.t, diff: G.dd.id, beatGhost: G.beatGhost });
   S.lastRun = { day: TODAY, score: G.score, best: G.kind === 'classic' ? S.bests.classic : 0 };
   save();
+  track('end', { mode: G.kind, diff: G.dd.id, score: G.score, t: +G.t.toFixed(1), dust: earned, revived: G.revived, cause: G.cause || '' });
   G.review = rv; G.code = code; let doubled = false;
   const label = G.kind === 'challenge' ? (isBest ? '挑战成功' : '挑战失败') : MODES[G.kind].n;
   const dbl = decideDouble(earned);
@@ -160,10 +165,11 @@ export function finish() {
   ${extra.length ? `<div class="gain">${extra.map(e => `<span>${esc(e)}</span>`).join('')}</div>` : ''}
   <div class="ai"><h3><span>AI 复盘</span><em>「${esc(rv.title)}」</em></h3><p id="rvDesc">${esc(rv.desc)}</p><p id="rvTip">${esc(rv.tip)}</p>${G.kind === 'zen' ? '' : `<div class="chart"><canvas id="tc"></canvas></div><p class="foot" style="text-align:left">本局张力曲线 · ${G.det ? '同图标准曲线' : '下局起始张力 ' + nextStartT().toFixed(2)}</p>`}</div>
   <div class="acts"><button class="btn pri" id="again">再来一局</button><div class="acts2">${dbl.show ? '<button class="btn gho ad" id="dbl">光尘 ×2</button>' : ''}<button class="btn gho" id="shr" ${dbl.show ? '' : 'style="grid-column:1/-1"'}>${G.det ? '分享挑战' : '分享卡'}</button></div><button class="lnk" id="hm">返回主页</button></div>`);
+  if (dbl.show) adOffer('double');
   requestAnimationFrame(() => drawChart(m.querySelector('#tc')));
   m.querySelector('#again').onclick = () => start(G.kind, G.kind === 'challenge' ? { seed: G.seed, diff: G.dd.id, date: G.date, ghost: G.ghost } : G.daily ? dailyOpts() : {});
   m.querySelector('#hm').onclick = goHome;
-  if (dbl.show) m.querySelector('#dbl').onclick = e => { if (doubled) { toast('本局已翻倍'); return; } watchAd(`再得 ${earned} 光尘`, () => { doubled = true; S.dust += earned; save(); $('#eDust').textContent = '+' + earned * 2; e.target.style.opacity = .45; toast(`光尘翻倍 +${earned}`); }); };
+  if (dbl.show) m.querySelector('#dbl').onclick = e => { if (doubled) { toast('本局已翻倍'); return; } watchAd(`再得 ${earned} 光尘`, () => { doubled = true; S.dust += earned; save(); $('#eDust').textContent = '+' + earned * 2; e.target.style.opacity = .45; toast(`光尘翻倍 +${earned}`); }, null, 'double'); };
   m.querySelector('#shr').onclick = shareUI;
   if (usingLLM()) llmReview(rv).then(t => { const el = $('#rvTip'); if (t && el) { el.textContent = t; $('#rvDesc').insertAdjacentHTML('beforebegin', '<p class="foot" style="text-align:left;margin:0">由大模型生成</p>'); } });
 }
@@ -205,6 +211,7 @@ function shareUI() {
   const m = modal(`<h2>${G.det ? '分享挑战' : '分享卡'}</h2><p class="sub">${G.det ? '好友打开链接或输入挑战码，就会和你的幽灵在同一张星图上同场' : '长按或右键保存图片'} · 每日首次分享 +50 光尘</p><img id="shareImg" alt="分享卡" src="${shareCard()}">${G.det ? `<div class="code">${esc(G.code.slice(0, 64))}${G.code.length > 64 ? '…' : ''}</div>` : ''}<div class="acts"><button class="btn pri" id="cp">${G.det ? (link ? '复制挑战链接' : '复制挑战码') : '复制挑战文案'}</button><button class="lnk" id="bk">返回主页</button></div>`);
   m.querySelector('#bk').onclick = goHome;
   m.querySelector('#cp').onclick = async () => {
+    track('share', { mode: G.kind, code: !!G.det });
     try { await navigator.clipboard.writeText(txt); toast('已复制，去粘贴给好友吧'); } catch (e) { toast('复制被浏览器拦截，可长按图片分享'); }
     S.shares++; if (S.shareDay !== TODAY) { S.shareDay = TODAY; S.dust += 50; const g = grantPass(30); setTimeout(() => toast('分享奖励 +50 光尘 · 通行证 +30 经验' + (g.length ? ' · ' + g.join('、') : '')), 1400); } save();
   };
@@ -226,12 +233,13 @@ export function dailyUI() {
   m.querySelector('#codeGo').onclick = () => { const c = decode(m.querySelector('#codeIn').value); if (!c) { toast('挑战码无法识别，请检查是否完整'); return; } challengeUI(c); };
 }
 export function challengeUI(c) {
+  track('challenge_open', { score: c.score });
   const t = dailyTitle(c.date);
   const m = modal(`<h2>好友挑战</h2><p class="sub">${esc(c.date)} · ${esc(t.name)} · ${diffOf(c.diff).n}难度</p>
   <div class="big num" style="margin:6px 0 4px">${c.score}</div><p class="sub" style="text-align:center">对手的分数 · 对手的幽灵会和你同场</p>
   <div class="acts"><button class="btn pri" id="acc">接受挑战</button><button class="lnk" id="no">稍后再说</button></div>`);
   const clr = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 沙箱环境 */ } };
-  m.querySelector('#acc').onclick = () => { clr(); start('challenge', { seed: c.seed, diff: c.diff, date: c.date, ghost: c }); };
+  m.querySelector('#acc').onclick = () => { clr(); track('challenge_accept'); start('challenge', { seed: c.seed, diff: c.diff, date: c.date, ghost: c }); };
   m.querySelector('#no').onclick = () => { clr(); closeAll(); };
 }
 
@@ -243,7 +251,8 @@ export function dailySign() {
   <div class="days">${SIGN.map((v, i) => `<div class="${i < idx ? 'done' : i === idx ? 'now' : ''}">第${i + 1}天<b>${v}</b></div>`).join('')}</div>
   <div class="acts"><button class="btn pri ad" id="sx">看广告 · 领取 ${rw * 2}</button><button class="btn gho" id="s1">领取 ${rw}</button></div>`);
   const claim = v => { S.streak = streak; S.lastDay = TODAY; S.dust += v; if (streak >= 3 && !S.owned.includes('iris')) S.owned.push('iris'); checkAch({}, ['streak7']); save(); closeAll(); refreshHome(); toast(`签到成功 +${v} 光尘`); setTimeout(recall, 2600); };
-  m.querySelector('#s1').onclick = () => claim(rw); m.querySelector('#sx').onclick = () => watchAd(`${rw * 2} 光尘`, () => claim(rw * 2));
+  adOffer('sign');
+  m.querySelector('#s1').onclick = () => claim(rw); m.querySelector('#sx').onclick = () => watchAd(`${rw * 2} 光尘`, () => claim(rw * 2), null, 'sign');
   return true;
 }
 export function recall() {
@@ -262,7 +271,7 @@ export function passUI() {
   <div class="tiers">${rows}</div>
   <div class="acts">${adOk ? '<button class="btn gho ad" id="pAd">看广告 · 经验 +80（每日 1 次）</button>' : ''}<button class="btn gho" id="cl">完成</button></div>`);
   m.querySelector('#cl').onclick = () => { closeAll(); refreshHome(); };
-  if (adOk) m.querySelector('#pAd').onclick = () => watchAd('通行证经验 +80', () => { S.passAdDay = TODAY; const g = grantPass(80); save(); toast('经验 +80' + (g.length ? ' · ' + g.join('、') : '')); passUI(); });
+  if (adOk) { adOffer('pass', true); m.querySelector('#pAd').onclick = () => watchAd('通行证经验 +80', () => { S.passAdDay = TODAY; const g = grantPass(80); save(); toast('经验 +80' + (g.length ? ' · ' + g.join('、') : '')); passUI(); }, null, 'pass'); }
   const ok = m.querySelectorAll('.tier.ok'); if (ok.length) ok[ok.length - 1].scrollIntoView({ block: 'center' });
 }
 
@@ -293,20 +302,22 @@ export function collectUI(tab = 'skin') {
   m.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { S.skin = b.dataset.use; save(); applySkin(); collectUI('skin'); });
   m.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { S.trail = b.dataset.tr; save(); collectUI('trail'); });
   m.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const s = SKINS.find(k => k.id === b.dataset.buy); if (S.dust < s.cost) { toast(`还差 ${s.cost - S.dust} 光尘`); return; } S.dust -= s.cost; S.owned.push(s.id); S.skin = s.id; save(); applySkin(); collectUI('skin'); toast(`已解锁「${s.name}」`); });
-  m.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => watchAd('鎏金星核进度 +1', () => { if (S.adSkin >= 3) toast('已解锁「鎏金」'); save(); collectUI('skin'); }));
+  if (m.querySelector('[data-ad]')) adOffer('skin', true);
+  m.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => watchAd('鎏金星核进度 +1', () => { if (S.adSkin >= 3) toast('已解锁「鎏金」'); save(); collectUI('skin'); }, null, 'skin'));
 }
 
 /* ---------- 菜单 / 说明 / AI 日志 ---------- */
 export function menuUI() {
   const m = modal(`<h2>菜单</h2><div class="list">
   <button class="item mi" id="mTut"><div class="tx">重温新手教程<small>8 个片刻的交互式教程</small></div></button>
+  <button class="item mi" id="mData"><div class="tx">内测数据<small>留存 · 时长 · 广告参与与完成 · 分享，可导出汇总</small></div></button>
   <button class="item mi" id="mMon"><div class="tx">AI 变现调度日志<small>每一次广告决策与理由</small></div></button>
   <button class="item mi" id="mInfo"><div class="tx">设计说明<small>玩法 · AI · 商业化 · 留存 · 传播</small></div></button>
   <button class="item mi" id="mSet"><div class="tx">设置<small>音量 · 震动 · 画面</small></div></button>
   </div><p class="foot">光轨 ORBITA · v1.0 · 数据仅保存在本机</p><div class="acts"><button class="btn gho" id="cl">返回</button></div>`);
   m.querySelector('#cl').onclick = closeAll;
   m.querySelector('#mTut').onclick = () => { audio(); startTut(); };
-  m.querySelector('#mMon').onclick = monUI; m.querySelector('#mInfo').onclick = infoUI;
+  m.querySelector('#mMon').onclick = monUI; m.querySelector('#mData').onclick = dataUI; m.querySelector('#mInfo').onclick = infoUI;
   m.querySelector('#mSet').onclick = () => settingsUI(menuUI);
 }
 export function monUI() {
@@ -360,4 +371,24 @@ export function settingsUI(back = closeAll) {
   });
   m.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { S.fx = b.dataset.fx; save(); m.querySelectorAll('[data-fx]').forEach(x => x.classList.toggle('on', x === b)); });
   m.querySelector('#cl').onclick = back;
+}
+
+/* ---------- 内测数据面板 ---------- */
+const pct = (a, b) => b ? (a / b * 100).toFixed(0) + '%' : '—';
+export function dataUI() {
+  const d = summary();
+  const rows = Object.entries(PLACEMENTS).map(([k, n]) => { const p = d.per[k]; return `<tr><td>${n}</td><td class="r">${p.offer}</td><td class="r">${p.click}</td><td class="r">${p.done}</td><td class="r">${pct(p.click, p.offer)}</td><td class="r">${pct(p.done, p.click)}</td></tr>`; }).join('');
+  const m = modal(`<h2>内测数据</h2><p class="sub">本机实测数据 · 设备 ${esc(d.id)} · 首次打开 ${esc(d.first)} · 来源 ${d.from === 'challenge' ? '挑战链接' : '直接打开'}</p>
+  <div class="kv kv4"><div><b>${d.activeDays}</b><span>活跃天数</span></div><div><b>${d.sessions}</b><span>打开次数</span></div><div><b>${d.games}</b><span>局数</span></div><div><b>${d.playMin.toFixed(1)}</b><span>游玩分钟</span></div></div>
+  <div class="kv kv4" style="margin-top:6px"><div><b>${d.avgGameSec.toFixed(0)}s</b><span>平均单局</span></div><div><b>${d.d1 ? '是' : '否'}</b><span>次日回访</span></div><div><b>${d.shares}</b><span>分享</span></div><div><b>${d.tutDone ? '完成' : d.tutSkip ? '跳过' : '—'}</b><span>教程</span></div></div>
+  <h4 class="h4">激励广告（机会 → 点击观看 → 完整看完）</h4>
+  <div class="scroll"><table class="tb"><thead><tr><th>点位</th><th class="r">机会</th><th class="r">观看</th><th class="r">完成</th><th class="r">参与率</th><th class="r">完成率</th></tr></thead><tbody>${rows}
+  <tr class="sum"><td>合计</td><td class="r">${d.offers}</td><td class="r">${d.clicks}</td><td class="r">${d.done}</td><td class="r">${pct(d.clicks, d.offers)}</td><td class="r">${pct(d.done, d.clicks)}</td></tr></tbody></table></div>
+  <p class="foot" style="text-align:left">收益测算（假设）：按激励视频 eCPM ¥${ECPM_ASSUMED} 计，本机累计约 ¥${(d.done * ECPM_ASSUMED / 1000).toFixed(2)}。仅为测算，实际以广告平台结算为准。</p>
+  <p class="foot" style="text-align:left">内测方法：请每位测试者在这里导出数据，用仓库中的 tools/aggregate.html 汇总成留存、时长、广告参与率与完成率等指标。</p>
+  <div class="acts"><div class="acts2"><button class="btn pri" id="dCopy">复制数据</button><button class="btn gho" id="dDl">下载 JSON</button></div><button class="lnk" id="dClr">清空本机数据</button><button class="btn gho" id="cl">返回</button></div>`);
+  m.querySelector('#cl').onclick = menuUI;
+  m.querySelector('#dCopy').onclick = async () => { try { await navigator.clipboard.writeText(exportJSON()); toast('已复制，粘贴发给统计负责人即可'); } catch (e) { toast('浏览器不允许复制，请改用下载'); } };
+  m.querySelector('#dDl').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportJSON()], { type: 'application/json' })); a.download = `orbita-${d.id}-${TODAY}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('已开始下载'); } catch (e) { toast('当前环境不支持下载，请改用复制'); } };
+  m.querySelector('#dClr').onclick = e => { if (e.target.dataset.ok) { clearMetrics(); toast('已清空'); dataUI(); } else { e.target.dataset.ok = 1; e.target.textContent = '再点一次确认清空（不可恢复）'; } };
 }

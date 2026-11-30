@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光轨 内测数据汇总</title>
+<style>
+/* VOICE: 冷静的内测报表，结论先行
+   IDEA: 与游戏同一套夜玉配色的数据台
+   PICTURE: 拖入多份导出文件 → 指标卡 + 广告点位漏斗表
+   COLOUR and TYPE: #06100e 底、青玉强调、系统字体
+   LAYOUT: 单栏，最宽 960px */
+:root{color-scheme:dark;--bg:#06100e;--ink:#e8f0ec;--mute:#8fa59d;--acc:#7fe3c4;--line:rgba(232,240,236,.12)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px max(4vw,16px) 64px}
+h1{font-weight:300;font-size:32px;margin:0 0 4px;letter-spacing:.06em}
+h2{font-weight:500;font-size:16px;color:var(--acc);margin:32px 0 10px}
+p{color:#c8d6d0;margin:6px 0}.mute{color:var(--mute);font-size:13px}
+.drop{margin:22px 0;border:1.5px dashed var(--line);border-radius:18px;padding:28px;text-align:center;cursor:pointer;transition:border-color .2s}
+.drop.on,.drop:hover{border-color:var(--acc)}
+.drop input{display:none}
+textarea{width:100%;min-height:90px;background:rgba(232,240,236,.04);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:13px ui-monospace,Menlo,monospace;padding:10px}
+button{font:inherit;height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:rgba(232,240,236,.06);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);color:#04110d;border-color:var(--acc);font-weight:500}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:rgba(232,240,236,.04);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card b{display:block;font-weight:300;font-size:28px;font-variant-numeric:tabular-nums}
+.card span{font-size:12px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:400;color:var(--mute);text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+input[type=number]{width:90px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(232,240,236,.05);color:var(--ink);font:16px inherit;padding:0 10px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>光轨 · 内测数据汇总</h1>
+<p class="mute">把每位测试者在游戏「菜单 → 内测数据」中导出的 JSON 文件拖进来（可多选），或把复制的数据粘贴到下方。所有计算在本页完成，不上传任何数据。</p>
+<label class="drop" id="drop"><input type="file" id="file" accept=".json,application/json" multiple><b>点击选择或拖入导出文件</b><br><span class="mute">orbita-xxxx.json，可一次选择多份</span></label>
+<textarea id="paste" placeholder="或粘贴一份或多份导出数据（每份一行）"></textarea>
+<div class="row"><button class="pri" id="go">汇总</button><span class="mute" id="status">尚未载入数据</span></div>
+
+<section id="out" class="hide">
+  <h2>结论</h2>
+  <p id="headline"></p>
+  <div class="cards" id="cards"></div>
+  <h2>激励广告漏斗（按点位）</h2>
+  <div class="scroll"><table><thead><tr><th>点位</th><th class="r">机会</th><th class="r">点击观看</th><th class="r">完整看完</th><th class="r">参与率</th><th class="r">完成率</th></tr></thead><tbody id="ads"></tbody></table></div>
+  <h2>收益测算（假设，非实测）</h2>
+  <p>按 eCPM <input type="number" id="ecpm" value="50" min="1" step="1"> 元 / 千次计算。实测部分只有「人均每日完成观看次数」，eCPM 为假设，实际以广告平台结算为准，未扣除平台分成。</p>
+  <div class="cards" id="rev"></div>
+  <h2>导出</h2>
+  <div class="row"><button id="copy">复制汇总结果（JSON）</button><span class="mute">可放进作品说明书的「已取得的测试数据」部分</span></div>
+</section>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const PL = { revive: '失败复活', double: '结算翻倍', sign: '签到翻倍', pass: '通行证经验', skin: '鎏金星核' };
+let sets = [], result = null;
+const addDays = (d, n) => { const t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() + n); return ymd(t.getTime()); };
+const ymd = ms => { const t = new Date(ms); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+const pct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
+
+function add(text) {
+  for (const chunk of String(text).split(/\n(?=\s*\{)/)) {
+    try { const j = JSON.parse(chunk); if (j && j.app === 'orbita' && Array.isArray(j.ev)) { sets = sets.filter(s => s.id !== j.id); sets.push(j); } } catch (e) { /* 忽略无法解析的片段 */ }
+  }
+  $('#status').textContent = `已载入 ${sets.length} 位测试者的数据`;
+}
+$('#file').onchange = async e => { for (const f of e.target.files) add(await f.text()); run(); };
+const dz = $('#drop');
+dz.ondragover = e => { e.preventDefault(); dz.classList.add('on'); };
+dz.ondragleave = () => dz.classList.remove('on');
+dz.ondrop = async e => { e.preventDefault(); dz.classList.remove('on'); for (const f of e.dataTransfer.files) add(await f.text()); run(); };
+$('#go').onclick = () => { if ($('#paste').value.trim()) add($('#paste').value); run(); };
+$('#ecpm').oninput = () => result && render();
+
+function run() {
+  if (!sets.length) { $('#status').textContent = '没有可用的数据，请检查文件是否为游戏导出的 JSON'; return; }
+  const latest = Math.max(...sets.flatMap(s => s.ev.map(e => e[0])));
+  const lastDay = ymd(latest);
+  let devDays = 0, games = 0, playSec = 0, shares = 0, d1Base = 0, d1 = 0, w7Base = 0, w7 = 0, tutStart = 0, tutDone = 0, fromChallenge = 0, chOpen = 0, chAcc = 0;
+  const per = {}; for (const k in PL) per[k] = { offer: 0, click: 0, done: 0 };
+  for (const s of sets) {
+    const days = s.days || []; devDays += days.length || 1;
+    if (addDays(s.first, 1) <= lastDay) { d1Base++; if (days.includes(addDays(s.first, 1))) d1++; }
+    if (addDays(s.first, 7) <= lastDay) { w7Base++; if (days.some(d => d > s.first && d <= addDays(s.first, 7))) w7++; }
+    if (s.from === 'challenge') fromChallenge++;
+    for (const [, t, p] of s.ev) {
+      if (t === 'end') { games++; playSec += p.t || 0; }
+      else if (t === 'share') shares++;
+      else if (t === 'tut_start') tutStart++;
+      else if (t === 'tut_done') tutDone++;
+      else if (t === 'challenge_open') chOpen++;
+      else if (t === 'challenge_accept') chAcc++;
+      else if (t === 'ad_offer' && per[p.pl]) per[p.pl].offer++;
+      else if (t === 'ad_click' && per[p.pl]) per[p.pl].click++;
+      else if (t === 'ad_done' && per[p.pl]) per[p.pl].done++;
+    }
+  }
+  const tot = Object.values(per).reduce((a, p) => ({ offer: a.offer + p.offer, click: a.click + p.click, done: a.done + p.done }), { offer: 0, click: 0, done: 0 });
+  result = {
+    source: '内测实测（本工具汇总游戏内导出数据）', testers: sets.length, period: [sets.map(s => s.first).sort()[0], lastDay].join(' ~ '),
+    deviceDays: devDays, d1Retention: d1Base ? d1 / d1Base : null, d1Base, within7Return: w7Base ? w7 / w7Base : null, w7Base,
+    gamesPerDay: games / devDays, playMinPerDay: playSec / 60 / devDays, avgGameSec: games ? playSec / games : 0,
+    tutorialCompletion: tutStart ? Math.min(1, tutDone / tutStart) : null,
+    ads: { ...tot, participation: tot.offer ? tot.click / tot.offer : null, completion: tot.click ? tot.done / tot.click : null, completedPerDay: tot.done / devDays, per },
+    shares, sharesPerDay: shares / devDays, fromChallenge, challengeOpens: chOpen, challengeAccepts: chAcc
+  };
+  render();
+}
+function render() {
+  const r = result, e = +$('#ecpm').value || 0, f = v => v == null ? '—' : (v * 100).toFixed(1) + '%';
+  $('#out').classList.remove('hide');
+  $('#headline').textContent = `${r.testers} 位测试者、${r.deviceDays} 个活跃人日（${r.period}）：人均每日 ${r.gamesPerDay.toFixed(1)} 局、${r.playMinPerDay.toFixed(1)} 分钟，激励广告参与率 ${f(r.ads.participation)}、完成率 ${f(r.ads.completion)}，人均每日完整观看 ${r.ads.completedPerDay.toFixed(2)} 次。`;
+  const card = (v, n) => `<div class="card"><b>${v}</b><span>${n}</span></div>`;
+  $('#cards').innerHTML = [
+    card(r.testers, '测试人数'), card(f(r.d1Retention) + (r.d1Base ? '' : ''), `次日留存（基数 ${r.d1Base}）`), card(f(r.within7Return), `7 日内回访（基数 ${r.w7Base}）`),
+    card(r.gamesPerDay.toFixed(1), '人均每日局数'), card(r.playMinPerDay.toFixed(1), '人均每日游玩分钟'), card(r.avgGameSec.toFixed(0) + 's', '平均单局时长'),
+    card(f(r.tutorialCompletion), '教程完成率'), card(r.sharesPerDay.toFixed(2), '人均每日分享'), card(`${r.fromChallenge} / ${r.challengeAccepts}`, '挑战链接新增 / 接受挑战')
+  ].join('');
+  $('#ads').innerHTML = Object.entries(PL).map(([k, n]) => { const p = r.ads.per[k]; return `<tr><td>${n}</td><td class="r">${p.offer}</td><td class="r">${p.click}</td><td class="r">${p.done}</td><td class="r">${pct(p.click, p.offer)}</td><td class="r">${pct(p.done, p.click)}</td></tr>`; }).join('')
+    + `<tr><td><b>合计</b></td><td class="r">${r.ads.offer}</td><td class="r">${r.ads.click}</td><td class="r">${r.ads.done}</td><td class="r">${pct(r.ads.click, r.ads.offer)}</td><td class="r">${pct(r.ads.done, r.ads.click)}</td></tr>`;
+  const arpdau = r.ads.completedPerDay * e / 1000;
+  $('#rev').innerHTML = [card('¥' + arpdau.toFixed(3), 'ARPDAU 测算'), card('¥' + (arpdau * 10000).toFixed(0), '1 万 DAU 日收益测算'), card('¥' + (arpdau * 10000 * 30).toFixed(0), '1 万 DAU 月收益测算')].join('');
+  r.revenueEstimate = { assumption: `eCPM ¥${e}/千次，未扣平台分成`, arpdau };
+}
+$('#copy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(result, null, 2)); $('#copy').textContent = '已复制'; } catch (e) { $('#paste').value = JSON.stringify(result, null, 2); $('#copy').textContent = '已放入上方文本框'; } };
+}
+</script>
+</body>
+</html>

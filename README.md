@@ -50,6 +50,17 @@ python3 -m http.server 8765
 
 调试参数（写在网址 `#` 后）：`#debug` 暴露调试对象，`#demo` 自动驾驶演示，`#season-1` 预览逆行季（0–3）。
 
+## 参赛提交与内测
+
+```bash
+python3 tools/build.py      # 生成单文件离线版 dist/orbita.html（双击即玩）
+python3 tools/make_doc.py   # 生成 docs/submission/作品说明书.pdf
+```
+
+- **内测数据**：游戏内「菜单 → 内测数据」可查看本机的留存、时长、激励广告机会 / 观看 / 完成（按点位）与分享，并导出 JSON。
+- **多人汇总**：把所有测试者导出的 JSON 拖进 `tools/aggregate.html`，得到次日留存、7 日内回访、人均局数与时长、广告参与率与完成率、人均观看、分享与挑战新增，以及按 eCPM 假设的收益测算。
+- 把汇总结果保存为 `docs/data/playtest.json` 后重新运行 `make_doc.py`，说明书的「内测用户数据」一节会自动写入实测数据。
+
 ## 测试
 
 ```bash
@@ -76,6 +87,8 @@ src/ai/director.js    AI 导演（动态难度）
 src/ai/monetizer.js   AI 变现调度
 src/ai/writer.js      星图命名、AI 复盘、大模型接口
 src/config.js         大模型 / 广告 SDK 配置
+src/metrics.js        内测数据采集
+tools/                单文件构建、说明书生成、内测数据汇总
 docs/                 设计文档、埋点方案、小游戏移植、路演大纲
 ```
 

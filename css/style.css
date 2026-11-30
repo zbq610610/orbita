@@ -218,3 +218,11 @@ body.tut #toast{top:auto;bottom:200px}
   .dock{grid-column:2;grid-row:2;align-self:end;width:100%;gap:8px}
   .dock .pri{height:48px}.tile{height:52px}.chips button{height:30px}.seg button{height:32px}
 }
+
+/* 内测数据 */
+.kv4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tb{width:100%;border-collapse:collapse;font-size:12px}
+.tb th{font-weight:400;color:var(--mute);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tb td{padding:7px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tb .r{text-align:right;font-variant-numeric:tabular-nums}
+.tb .sum td{color:var(--acc);border-bottom:0}
