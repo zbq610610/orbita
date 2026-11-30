@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="光轨 ORBITA：一指入轨的商业化小游戏，AI 导演实时调律难度与变现节奏。">
+<meta name="theme-color" content="#06100e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306100e'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%237fe3c4' stroke-opacity='.5' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%23e8f0ec' stroke-opacity='.25' stroke-width='2'/%3E%3Ccircle cx='50' cy='32' r='5' fill='%237fe3c4'/%3E%3C/svg%3E">
+<title>光轨 ORBITA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@200;300;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c" aria-label="游戏画面"></canvas>
+
+<div id="home">
+  <div class="top">
+    <span class="pill num"><i class="dia"></i><span id="hDust">0</span> 光尘</span>
+    <div style="display:flex;gap:8px">
+      <span class="pill" id="hStreak">连签 0 天</span>
+      <button class="ico" id="menuBtn" aria-label="菜单"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 8h14M5 16h14"/></svg></button>
+      <button class="ico" id="muteBtn" aria-label="声音"></button>
+    </div>
+  </div>
+  <div class="brand">
+    <h1>光轨</h1>
+    <p>ORBITA · 一指入轨，AI 导演为你实时调律</p>
+    <span class="season" id="season"></span>
+  </div>
+  <div class="dock">
+    <div class="seg" id="seg"><button data-m="classic">经典</button><button data-m="rush">疾光 60s</button><button data-m="zen">禅境</button></div>
+    <div class="chips" id="diffs" aria-label="难度"></div>
+    <div class="mdesc" id="mdesc"></div>
+    <button class="btn pri" id="playBtn">开始</button>
+    <div class="row">
+      <button class="tile" id="dailyBtn">今日星图<small id="dailyBest"></small></button>
+      <button class="tile" id="passBtn">通行证<small id="passSub">Lv 0</small></button>
+      <button class="tile" id="taskBtn">任务<small id="taskSum">0/3</small><i class="dot hide" id="taskDot"></i></button>
+      <button class="tile" id="colBtn">收藏<small id="colSub"></small></button>
+    </div>
+  </div>
+</div>
+
+<div id="hud" class="hide">
+  <div class="dir" id="dir"><span id="dirLbl">AI 导演 · 张力 <b class="num" id="tVal">0.30</b></span><div class="bar"><i id="tBar"></i></div><div class="pw" id="pw"></div></div>
+  <div class="hudr">
+    <button class="pill hide" id="skipBtn">跳过教程</button>
+    <button class="ico" id="pauseBtn" aria-label="暂停"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+  </div>
+</div>
+<div id="ban"><small id="banS"></small><b id="banB"></b></div>
+<div id="cap" class="hide"><div class="steps" id="capSteps"></div><h3 id="capT"></h3><p id="capS"></p><div id="capBtn"></div></div>
+<div id="layer"></div>
+<div id="toast" role="status"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
