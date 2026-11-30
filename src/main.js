@@ -60,6 +60,7 @@ refreshHome();
 const h = location.hash;
 if (/debug|demo/.test(h)) window.__o = { G, S, start, startTut, goHome };
 const ch = /^#c1-/.test(h) ? decode(h) : null;
+addEventListener('hashchange', () => { const c = /^#c1-/.test(location.hash) ? decode(location.hash) : null; if (c && (G.mode === 'idle' || G.mode === 'over')) challengeUI(c); });
 setTimeout(() => {
   if (ch) { challengeUI(ch); return; }
   if (/demo/.test(h)) { S.tut = true; audio(); start('classic', { auto: true }); return; }

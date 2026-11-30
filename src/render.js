@@ -4,8 +4,8 @@ import { fx, lethal } from './game.js';
 
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const stars = Array.from({ length: 150 }, () => ({ a: Math.random() * TAU, r: Math.sqrt(Math.random()), s: Math.random() * 1.2 + .3, p: Math.random() * 6 }));
-let zoom = 1, btA = 0, ghostIdle = [];
-const MIR = !!SEASON.mirror;
+let zoom = 1, btA = 0, ghostIdle = [], shiftX = 0;
+let MIR = !!SEASON.mirror;
 let LOW = false;
 
 export function resize() {
@@ -18,10 +18,11 @@ function visA(a) { const d = a - G.theta; return d > 0 ? Math.min(1, Math.max(0,
 
 export function draw(dt, playing) {
   const { W, H, cx, cy, base, R, gap } = view, A = theme.acc;
-  LOW = S.fx === 'low';
+  LOW = S.fx === 'low'; MIR = !!(playing && G.season ? G.season : SEASON).mirror;
   ctx.save();
   const sh = fx.shake; if (sh) ctx.translate((Math.random() - .5) * sh, (Math.random() - .5) * sh);
-  const zt = playing ? 1 : (W > H ? .64 : .78); zoom += (zt - zoom) * Math.min(1, dt * 5);
+  const land = !playing && W > H && H <= 560, zt = playing ? 1 : land ? .72 : (W > H ? .64 : .78); zoom += (zt - zoom) * Math.min(1, dt * 5);
+  const st = land ? (W - 380 - 28) / 2 + 18 - cx : 0; shiftX += (st - shiftX) * Math.min(1, dt * 5);
   const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .75);
   bg.addColorStop(0, '#0e211d'); bg.addColorStop(.55, '#07120f'); bg.addColorStop(1, '#030807');
   ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
@@ -31,7 +32,7 @@ export function draw(dt, playing) {
   const rot = G.theta * .04 * (MIR ? -1 : 1);
   for (let si = 0; si < stars.length; si += LOW ? 3 : 1) { const s = stars[si]; const a = s.a + rot * (G.fever > 0 ? 3 : 1), rr = s.r * Math.max(W, H) * .86; ctx.globalAlpha = .25 + .25 * Math.sin(now * s.s + s.p); ctx.fillStyle = '#cfe3dc'; ctx.fillRect(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, s.s, s.s); }
   ctx.globalAlpha = 1;
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
+  ctx.save(); ctx.translate(cx + shiftX, cy); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
   // 星盘刻度
   const RD = base * 1.02; ctx.strokeStyle = 'rgba(232,240,236,.16)'; ctx.lineWidth = 1;
   for (let i = 0; i < 120; i++) { const a = i / 120 * TAU - rot * 2, l = i % 10 === 0 ? 10 : i % 5 === 0 ? 6 : 3; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * RD, cy + Math.sin(a) * RD); ctx.lineTo(cx + Math.cos(a) * (RD + l), cy + Math.sin(a) * (RD + l)); ctx.stroke(); }

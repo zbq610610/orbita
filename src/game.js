@@ -1,5 +1,5 @@
 // 游戏引擎：关卡生成、碰撞、道具、流光、星象事件、教程、自动驾驶（演示用）
-import { G, D, S, TAU, RM, TODAY, SEASON, view, theme, rng, hash, pick, diffOf } from './core.js';
+import { G, D, S, TAU, RM, TODAY, SEASON, seasonAt, view, theme, rng, hash, pick, diffOf } from './core.js';
 import { audio, tone, note, arp, sweep, vib, musicOn, musicOff } from './audio.js';
 import { initDirector, feel, tensionAt, omegaFor, directorTick } from './ai/director.js';
 import { recSwitch, ghostAt } from './ghost.js';
@@ -25,8 +25,10 @@ export function reset(kind, opt = {}) {
     near: 0, switches: 0, margins: [], t: 0, lapAt: th0 + TAU, inv: 1, shield: false, mag: 0, slw: 0, fever: 0, fevers: 0, smash: 0,
     revived: false, series: [], sAt: 0, cause: '', ts: 1, bullet: false, ev: null, evA: th0 + TAU * (kind === 'rush' ? 2 : 3.2), evQ: [],
     timeLeft: 60, tg: 0, tp: 0, stMax: 0, tutI: 0, tutWait: 0, st: null, retry: false, rec: [], end: 0, beatGhost: false, passScore: false,
+    coach: !S.tut && kind === 'challenge' ? 3 : 0,
     ghost: opt.ghost ? Object.assign({}, opt.ghost, { i: 0, self: !!opt.self }) : null, gs: null, gtrail: [], auto: !!opt.auto || G.autoAll, lastAuto: 0
   });
+  G.season = det ? seasonAt(G.date) : SEASON;
   G.rand = rng(seed); G.erand = rng(seed ^ 0x9e3779b9);
   G.spawnAt = G.theta + 1.8;
   initDirector();
@@ -36,10 +38,11 @@ export function reset(kind, opt = {}) {
 }
 
 export function start(kind, opt = {}) {
-  if (!S.tut && kind !== 'tut' && kind !== 'challenge' && !opt.auto) { startTut(); return; }
+  if (!S.tut && kind !== 'tut' && kind !== 'challenge' && !opt.auto) { startTut([kind, opt]); return; }
   reset(kind, opt);
   if (kind === 'zen') toast('禅境：没有光障，跟着旋律收集光尘');
   else if (kind === 'rush') toast(`疾光 · ${G.dd.n}：60 秒内尽可能多地收集光尘`);
+  else if (G.coach) toast('轻触屏幕切换轨道，避开骨白色光障');
   else if (G.det) toast(G.ghost ? `幽灵已就位 · ${G.ghost.self ? '今日最佳' : '对手'} ${G.ghost.score} 分` : 'AI 导演已锁定标准曲线 · 全服同图');
   else toast(`AI 导演已读取你的节奏画像 · 起始张力 ${D.T.toFixed(2)}`);
   const lbl = { daily: '今日星图', challenge: '好友挑战', rush: '疾光', zen: '禅境', classic: '经典' }[kind];
@@ -67,7 +70,8 @@ function pattern() {
   if (ev === 'pulse') ws.pulse = 8;
   if (ev === 'drift') ws.drift = 8;
   if (ev === 'dark') { ws.zig *= 3; ws.single *= 2; ws.gold *= 4; ws.motes *= .3; }
-  for (const k in SEASON.w) if (ws[k] > 0 || (G.kind !== 'zen' && (k === 'pulse' || k === 'drift') && T > .2)) ws[k] = Math.max(ws[k], .8) * SEASON.w[k];
+  const SW = G.season.w;
+  for (const k in SW) if (ws[k] > 0 || (G.kind !== 'zen' && (k === 'pulse' || k === 'drift') && T > .2)) ws[k] = Math.max(ws[k], .8) * SW[k];
   const ring = r() < .5 ? 0 : 1;
   switch (pick(ws, r)) {
     case 'single': { const w = .32 + .4 * T * r(); addBar(ring, a, a + w); addMotes(1 - ring, a + .04, a + w - .04, Math.max(2, Math.round(w / .13))); a += w; break; }
@@ -172,6 +176,7 @@ export function update(dt) {
     if (!G.passScore && G.ghost.score > 0 && G.score > G.ghost.score) { G.passScore = true; toast(`分数反超${G.ghost.self ? '今日最佳' : '对手'} ${G.ghost.score}`); }
   }
   if (G.auto) autopilot();
+  if (G.coach > 0 && !G.bullet) coachHint();
   const gap = view.gap;
   for (const o of G.objs) {
     if (o.v) { o.a0 += o.v * dt; o.a1 += o.v * dt; }
@@ -206,11 +211,16 @@ export const TUT = [
   { t: '流光', s: '共鸣达到 15，进入「流光」：无敌，撞碎光障还能得分。已为你积攒 11 共鸣。', setup() { G.shield = false; G.mag = 0; G.slw = 0; G.combo = 11; const rg = 1 - G.to, a = G.theta + 2.3; addMotes(rg, a, a + .4, 4); addBar(0, a + .75, a + 1.35, { nohint: 1 }); addBar(1, a + .75, a + 1.35, { nohint: 1 }); return { end: a + 1.35, need: () => G.smash >= 1 }; } },
   { t: 'AI 导演', s: '从现在起，它会读取你的每一次闪避，实时调整节奏、编排星象事件。它不想让你输，只想让你一直留在心流里。', btn: '进入光轨', setup() { glowDirector(); hideSkip(); return { final: true }; } }
 ];
-export function startTut() { reset('tut'); G.tutWait = 1.2; cap(-1, '入轨须知', '一根手指，两条轨道。八个片刻，学会全部。'); tone(note(5), 1, 'sine', .08); }
+export function startTut(next) { reset('tut'); G.next = next || null; G.tutWait = 1.2; cap(-1, '入轨须知', '一根手指，两条轨道。八个片刻，学会全部。'); tone(note(5), 1, 'sine', .08); }
 function tutSetup() {
   G.objs = []; G.tg = 0; G.tp = 0; G.smash = 0; G.stMax = 0; G.bullet = false; G.fever = 0; G.combo = 0;
   const s = TUT[G.tutI]; G.st = s.setup();
   cap(G.tutI, s.t, (G.retry ? '再试一次 · ' : '') + s.s, s.btn ? [s.btn, finishTut] : null); G.retry = false;
+}
+function coachHint() {
+  let b = null;
+  for (const o of G.objs) if (o.k === 'bar' && !o.per && !o.hit && o.a0 > G.theta + .12 && (!b || o.a0 < b.a0)) b = o;
+  if (b && !b.hinted && b.a0 - G.theta < .7) { b.hinted = 1; if (b.ring === G.to) { G.bullet = true; G.coach--; } }
 }
 function tutTick(dt) {
   if (G.tutWait > 0) { G.tutWait -= dt; if (G.tutWait <= 0) tutSetup(); return; }

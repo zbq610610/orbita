@@ -81,7 +81,7 @@ export function glowDirector() { show('#dir'); $('#dir').classList.add('glow'); 
 export function hideSkip() { hide('#skipBtn'); }
 export function finishTut() {
   const first = !S.tut; S.tut = true; if (first) { S.dust += 100; save(); }
-  start(S.sel === 'zen' ? 'classic' : S.sel); if (first) setTimeout(() => toast('教程完成 · 奖励 100 光尘'), 2600);
+  const nx = G.next; if (nx) start(nx[0], nx[1]); else start(S.sel === 'zen' ? 'classic' : S.sel); if (first) setTimeout(() => toast('教程完成 · 奖励 100 光尘'), 2600);
 }
 
 /* ---------- 暂停 ---------- */
@@ -104,8 +104,7 @@ export function reviveFlow() {
   if (d.action === 'none') { finish(); return; }
   const ad = d.action === 'ad' || d.action === 'both', pay = d.action === 'dust' || d.action === 'both';
   const m = modal(`<h2 style="text-align:center">再续一轨？</h2><p class="sub" style="text-align:center">当前 ${G.score} 分${best > G.score ? ` · 距${G.kind === 'challenge' ? '对手' : '最佳'} ${best - G.score} 分` : ''}</p>${ring('rv')}
-  <div class="acts">${ad ? '<button class="btn pri ad" id="rvAd">看广告 · 免费复活</button>' : ''}${pay ? `<button class="btn ${ad ? 'gho' : 'pri'}" id="rvPay">花费 120 光尘复活</button>` : ''}<button class="lnk" id="rvNo">放弃，查看结算</button></div>
-  <p class="foot">AI 变现调度 · 预测接受率 ${(d.p * 100).toFixed(0)}%</p>`);
+  <div class="acts">${ad ? '<button class="btn pri ad" id="rvAd">看广告 · 免费复活</button>' : ''}${pay ? `<button class="btn ${ad ? 'gho' : 'pri'}" id="rvPay">花费 120 光尘复活</button>` : ''}<button class="lnk" id="rvNo">放弃，查看结算</button></div>`);
   const iv = countdown('rv', () => { feedback(d, false); finish(); });
   m.querySelector('#rvNo').onclick = () => { clearInterval(iv); feedback(d, false); finish(); };
   if (ad) m.querySelector('#rvAd').onclick = () => { clearInterval(iv); watchAd('立即复活 + 2 秒无敌', () => { feedback(d, true); doRevive(); }, () => { feedback(d, false); finish(); }); };
@@ -231,8 +230,9 @@ export function challengeUI(c) {
   const m = modal(`<h2>好友挑战</h2><p class="sub">${esc(c.date)} · ${esc(t.name)} · ${diffOf(c.diff).n}难度</p>
   <div class="big num" style="margin:6px 0 4px">${c.score}</div><p class="sub" style="text-align:center">对手的分数 · 对手的幽灵会和你同场</p>
   <div class="acts"><button class="btn pri" id="acc">接受挑战</button><button class="lnk" id="no">稍后再说</button></div>`);
-  m.querySelector('#acc').onclick = () => { history.replaceState(null, '', location.pathname); start('challenge', { seed: c.seed, diff: c.diff, date: c.date, ghost: c }); };
-  m.querySelector('#no').onclick = () => { history.replaceState(null, '', location.pathname); closeAll(); };
+  const clr = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 沙箱环境 */ } };
+  m.querySelector('#acc').onclick = () => { clr(); start('challenge', { seed: c.seed, diff: c.diff, date: c.date, ghost: c }); };
+  m.querySelector('#no').onclick = () => { clr(); closeAll(); };
 }
 
 /* ---------- 签到 / 召回 ---------- */

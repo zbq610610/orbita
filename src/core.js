@@ -15,11 +15,12 @@ const DEF = {
   lastDay: '', streak: 0, daily: {}, dailyGhost: {}, dailyDays: [], adSkin: 0, games: 0, ads: 0, shares: 0,
   skill: .35, muted: false, vib: true, shareDay: '', tasks: null, tut: false, sel: 'classic', diff: 'normal',
   ach: {}, pass: null, mon: null, lastRun: null, wins: 0, passAdDay: '',
-  vol: { master: .8, music: .6, sfx: .9 }, shake: true, fx: 'high'
+  vol: { master: .8, music: .6, sfx: .5 }, shake: true, fx: 'high'
 };
 export const S = Object.assign(JSON.parse(JSON.stringify(DEF)), LS.get('save', {}));
 S.bests = Object.assign({}, DEF.bests, S.bests);
 S.vol = Object.assign({}, DEF.vol, S.vol);
+if (!S.volV) { if (S.vol.sfx === .9) S.vol.sfx = .5; S.volV = 2; }
 if (S.best && !S.bests.classic) S.bests.classic = S.best;
 for (const k of ['owned', 'trails', 'dailyDays']) if (!Array.isArray(S[k])) S[k] = DEF[k].slice();
 export const save = () => LS.set('save', S);
@@ -78,6 +79,11 @@ export function season() {
   return Object.assign({ no: idx + 1, left }, SEASONS[i]);
 }
 export const SEASON = season();
+// 某一日期所在赛季（同图挑战按星图日期取赛季，保证跨赛季也能复现）
+export function seasonAt(date) {
+  const [y, m, d] = date.split('-').map(Number), idx = Math.floor((Date.UTC(y, m - 1, d) - EPOCH) / (14 * 864e5));
+  return Object.assign({ no: idx + 1 }, SEASONS[((idx % 4) + 4) % 4]);
+}
 
 // 通行证：每季 30 级，每级 100 XP
 export const PASS_XP = 100, PASS_MAX = 30;
