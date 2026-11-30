@@ -1,6 +1,6 @@
 // 界面：主页、弹层、结算、分享、通行证、收藏、成就、AI 变现日志
 import { $, G, D, S, save, TODAY, dayKey, MODES, DIFFS, diffOf, SKINS, TRAILS, TASKS, SIGN, ACH, SEASON, PASS_XP, PASS_MAX, passReward, theme, view, fmt, hexA, esc, applySkin, TAU } from './core.js';
-import { audio, tone, note, setMuted } from './audio.js';
+import { audio, tone, note, setMuted, applyVolume, setDuck, preview } from './audio.js';
 import { start, startTut, revive, TUT, EVENTS, musicOff } from './game.js';
 import { decideRevive, decideDouble, feedback, impression, stats } from './ai/monetizer.js';
 import { onRevive, learnSkill, nextStartT } from './ai/director.js';
@@ -22,10 +22,10 @@ const DT = dailyTitle();
 export function watchAd(label, onReward, onCancel) {
   const el = document.createElement('div'); el.id = 'ad';
   el.innerHTML = `<div class="adtop"><span>赞助内容 · 演示广告</span><button class="pill" id="adX">关闭 · 放弃奖励</button></div><div class="blob"></div><h4>激励视频广告位</h4><p>正式版接入 微信 / 抖音小游戏激励视频 SDK<br>完整观看即可获得：${esc(label)}</p><div class="ring" id="adRing" style="margin-top:22px"><svg width="64" height="64"><circle cx="32" cy="32" r="28" stroke="rgba(232,240,236,.12)" stroke-width="3" fill="none"/><circle id="adArc" cx="32" cy="32" r="28" stroke="var(--acc)" stroke-width="3" fill="none" stroke-dasharray="176" stroke-dashoffset="176" stroke-linecap="round" style="transition:stroke-dashoffset 1s linear"/></svg><span id="adN" class="num">5</span></div><button class="btn pri hide" id="adOk" style="margin-top:14px">领取奖励</button>`;
-  document.body.appendChild(el); let n = 5;
+  document.body.appendChild(el); let n = 5; setDuck(true);
   requestAnimationFrame(() => requestAnimationFrame(() => { const a = $('#adArc'); if (a) a.style.strokeDashoffset = 176 * 4 / 5; }));
   const iv = setInterval(() => { n--; $('#adN').textContent = Math.max(n, 0); $('#adArc').style.strokeDashoffset = 176 * Math.max(0, n - 1) / 5; if (n <= 0) { clearInterval(iv); hide('#adRing'); show('#adOk'); $('#adX').textContent = '关闭'; } }, 1000);
-  const done = ok => { clearInterval(iv); el.remove(); if (ok) { S.ads++; S.adSkin++; impression(); save(); onReward(); refreshHome(); } else if (onCancel) onCancel(); };
+  const done = ok => { clearInterval(iv); el.remove(); setDuck(false); if (ok) { S.ads++; S.adSkin++; impression(); save(); onReward(); refreshHome(); } else if (onCancel) onCancel(); };
   $('#adX').onclick = () => done(n <= 0); $('#adOk').onclick = () => done(true);
 }
 
@@ -87,8 +87,9 @@ export function finishTut() {
 /* ---------- 暂停 ---------- */
 export function pause() {
   if (G.mode !== 'play') return; G.mode = 'paused';
-  const m = modal(`<h2>已暂停</h2><p class="sub">${G.tut ? '教程进度会保留' : G.kind === 'zen' ? '禅境没有终点，随时可以结算' : G.det ? '同图挑战进行中' : 'AI 导演会保留当前张力 ' + D.T.toFixed(2)}</p><div class="acts"><button class="btn pri" id="rs">继续</button><button class="lnk" id="qt">${G.tut ? '退出教程' : '结束并结算'}</button></div>`);
+  const m = modal(`<h2>已暂停</h2><p class="sub">${G.tut ? '教程进度会保留' : G.kind === 'zen' ? '禅境没有终点，随时可以结算' : G.det ? '同图挑战进行中' : 'AI 导演会保留当前张力 ' + D.T.toFixed(2)}</p><div class="acts"><button class="btn pri" id="rs">继续</button><button class="btn gho" id="st">设置</button><button class="lnk" id="qt">${G.tut ? '退出教程' : '结束并结算'}</button></div>`);
   m.querySelector('#rs').onclick = resume;
+  m.querySelector('#st').onclick = () => settingsUI(() => { G.mode = 'play'; pause(); });
   m.querySelector('#qt').onclick = () => { if (G.tut) { goHome(); return; } G.revived = true; finish(); };
 }
 export function resume() { closeAll(); G.mode = 'play'; G.inv = Math.max(G.inv, .8); }
@@ -301,12 +302,12 @@ export function menuUI() {
   <button class="item mi" id="mTut"><div class="tx">重温新手教程<small>8 个片刻的交互式教程</small></div></button>
   <button class="item mi" id="mMon"><div class="tx">AI 变现调度日志<small>每一次广告决策与理由</small></div></button>
   <button class="item mi" id="mInfo"><div class="tx">设计说明<small>玩法 · AI · 商业化 · 留存 · 传播</small></div></button>
-  <button class="item mi" id="mVib"><div class="tx">震动反馈<small>切轨、撞击、流光时轻微震动</small></div><span class="mut acc">${S.vib ? '开' : '关'}</span></button>
+  <button class="item mi" id="mSet"><div class="tx">设置<small>音量 · 震动 · 画面</small></div></button>
   </div><p class="foot">光轨 ORBITA · v1.0 · 数据仅保存在本机</p><div class="acts"><button class="btn gho" id="cl">返回</button></div>`);
   m.querySelector('#cl').onclick = closeAll;
   m.querySelector('#mTut').onclick = () => { audio(); startTut(); };
   m.querySelector('#mMon').onclick = monUI; m.querySelector('#mInfo').onclick = infoUI;
-  m.querySelector('#mVib').onclick = () => { S.vib = !S.vib; save(); menuUI(); };
+  m.querySelector('#mSet').onclick = () => settingsUI(menuUI);
 }
 export function monUI() {
   const s = stats(), mx = Math.max(...s.w.map(w => Math.abs(w.w)), 1);
@@ -330,3 +331,33 @@ export function infoUI() {
   m.querySelector('#cl').onclick = menuUI;
 }
 export { setMuted };
+
+/* ---------- 设置 ---------- */
+export function settingsUI(back = closeAll) {
+  audio();
+  const sl = (k, n) => `<label class="sl"><span>${n}</span><input type="range" min="0" max="100" step="1" value="${Math.round(S.vol[k] * 100)}" style="--p:${Math.round(S.vol[k] * 100)}%" data-v="${k}" aria-label="${n}"><b class="num" id="v_${k}">${Math.round(S.vol[k] * 100)}</b></label>`;
+  const sw = (k, n, d) => `<button class="item mi sw2" data-s="${k}" role="switch" aria-checked="${!!S[k]}"><div class="tx">${n}<small>${d}</small></div><i class="tg ${S[k] ? 'on' : ''}"></i></button>`;
+  const m = modal(`<h2>设置</h2><p class="sub">调整即时生效，自动保存</p>
+  <div class="sls">${sl('master', '总音量')}${sl('music', '背景音乐')}${sl('sfx', '音效')}</div>
+  <div class="list" style="margin-top:14px">
+    ${sw('muted', '静音', '一键关闭所有声音')}
+    ${sw('vib', '震动反馈', '切轨、撞击、流光时轻微震动（支持的设备）')}
+    ${sw('shake', '屏幕震动', '撞击与流光时画面抖动')}
+  </div>
+  <div class="opt"><span>画面</span><div class="seg seg2">${[['high', '高画质'], ['low', '省电']].map(([k, n]) => `<button data-fx="${k}" class="${S.fx === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+  <div class="acts"><button class="btn gho" id="cl">完成</button></div>`);
+  let pv = 0;
+  m.querySelectorAll('[data-v]').forEach(r => r.oninput = () => {
+    const k = r.dataset.v; S.vol[k] = r.value / 100; r.style.setProperty('--p', r.value + '%'); m.querySelector('#v_' + k).textContent = r.value; applyVolume(); save();
+    if (k !== 'music' && Date.now() - pv > 180) { pv = Date.now(); preview(); }
+  });
+  m.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    const k = b.dataset.s; S[k] = !S[k]; save();
+    if (k === 'muted') setMuted(S.muted);
+    if (k === 'vib' && S.vib && navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* 忽略 */ }
+    b.setAttribute('aria-checked', S[k]); b.querySelector('.tg').classList.toggle('on', S[k]);
+    document.dispatchEvent(new Event('orbita:settings'));
+  });
+  m.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { S.fx = b.dataset.fx; save(); m.querySelectorAll('[data-fx]').forEach(x => x.classList.toggle('on', x === b)); });
+  m.querySelector('#cl').onclick = back;
+}

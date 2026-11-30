@@ -14,10 +14,12 @@ const DEF = {
   dust: 0, bests: { classic: 0, rush: 0, zen: 0 }, skin: 'jade', trail: 'line', owned: ['jade'], trails: ['line'],
   lastDay: '', streak: 0, daily: {}, dailyGhost: {}, dailyDays: [], adSkin: 0, games: 0, ads: 0, shares: 0,
   skill: .35, muted: false, vib: true, shareDay: '', tasks: null, tut: false, sel: 'classic', diff: 'normal',
-  ach: {}, pass: null, mon: null, lastRun: null, wins: 0, passAdDay: ''
+  ach: {}, pass: null, mon: null, lastRun: null, wins: 0, passAdDay: '',
+  vol: { master: .8, music: .6, sfx: .9 }, shake: true, fx: 'high'
 };
 export const S = Object.assign(JSON.parse(JSON.stringify(DEF)), LS.get('save', {}));
 S.bests = Object.assign({}, DEF.bests, S.bests);
+S.vol = Object.assign({}, DEF.vol, S.vol);
 if (S.best && !S.bests.classic) S.bests.classic = S.best;
 for (const k of ['owned', 'trails', 'dailyDays']) if (!Array.isArray(S[k])) S[k] = DEF[k].slice();
 export const save = () => LS.set('save', S);

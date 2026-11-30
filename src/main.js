@@ -1,6 +1,6 @@
 // 入口：主循环、输入、主页绑定、启动流程
 import { $, G, S, save, applySkin } from './core.js';
-import { audio, setMuted } from './audio.js';
+import { audio, setMuted, setMusic } from './audio.js';
 import { update, switchRing, dyingTick, fx, start, startTut } from './game.js';
 import { resize, draw } from './render.js';
 import { refreshHome, hudTick, pause, resume, goHome, dailySign, recall, dailyUI, challengeUI, passUI, taskUI, collectUI, menuUI } from './ui.js';
@@ -18,7 +18,7 @@ function loop(t) {
     G.ts += (tgt - G.ts) * Math.min(1, rdt * (G.bullet ? 10 : 4));
     update(rdt * G.ts);
   }
-  fx.shake *= .88; if (fx.shake < .3) fx.shake = 0;
+  fx.shake *= .88; if (fx.shake < .3 || !S.shake) fx.shake = 0;
   draw(G.mode === 'dying' ? rdt * .2 : rdt, document.body.classList.contains('playing'));
   uiT -= rdt; if (uiT <= 0 && G.mode === 'play') { uiT = .2; hudTick(); }
   requestAnimationFrame(loop);
@@ -40,6 +40,10 @@ const ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 const muteUI = () => { $('#muteBtn').innerHTML = S.muted ? ICON_OFF : ICON_ON; };
 $('#muteBtn').onclick = () => { audio(); setMuted(!S.muted); save(); muteUI(); }; muteUI();
+document.addEventListener('orbita:settings', muteUI);
+// 浏览器要求用户交互后才能出声：首次点击或按键时启动音频与主页音乐
+const wake = () => { audio(); if (G.mode === 'idle' || G.mode === 'over') setMusic('home'); };
+addEventListener('pointerdown', wake, { once: true, capture: true }); addEventListener('keydown', wake, { once: true, capture: true });
 document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { S.sel = b.dataset.m; save(); refreshHome(); });
 $('#playBtn').onclick = () => { audio(); start(S.sel); };
 $('#dailyBtn').onclick = () => { audio(); dailyUI(); };

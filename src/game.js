@@ -96,7 +96,7 @@ export function floatTxt(t, ring, a = G.theta) {
   for (const f of fx.floats) if (f.life > .5 && Math.abs(f.x - x) < 70 && Math.abs(f.y - y) < 18) y = f.y - 20;
   fx.floats.push({ t, x, y, life: 1 });
 }
-export function burst(x, y, n, col, sp = 120) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (.3 + Math.random()); fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, d: .6 + Math.random() * .7, col, s: 1 + Math.random() * 2 }); } }
+export function burst(x, y, n, col, sp = 120) { if (S.fx === 'low') n = Math.ceil(n / 3); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (.3 + Math.random()); fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, d: .6 + Math.random() * .7, col, s: 1 + Math.random() * 2 }); } }
 
 export function switchRing() {
   if (G.mode !== 'play') return;
