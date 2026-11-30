@@ -1,10 +1,11 @@
 // 入口：主循环、输入、主页绑定、启动流程
-import { $, G, S, save, applySkin } from './core.js';
+import { $, G, D, S, save, applySkin } from './core.js';
 import { audio, setMuted, setMusic } from './audio.js';
 import { update, switchRing, dyingTick, fx, start, startTut } from './game.js';
 import { resize, draw } from './render.js';
 import { refreshHome, hudTick, pause, resume, goHome, dailySign, recall, dailyUI, challengeUI, passUI, taskUI, collectUI, menuUI } from './ui.js';
 import { decode } from './ghost.js';
+import { learnSkill } from './ai/director.js';
 import { sessionStart, track } from './metrics.js';
 
 applySkin();
@@ -13,8 +14,8 @@ addEventListener('resize', resize); resize();
 let last = performance.now(), uiT = 0;
 function loop(t) {
   const rdt = Math.min(.05, (t - last) / 1000); last = t;
-  if (G.mode === 'dying') dyingTick(rdt);
-  if (G.mode === 'play') {
+  if (G.mode === 'dying' && !G.sim) dyingTick(rdt);
+  if (G.mode === 'play' && !G.sim) {
     const tgt = G.bullet ? .05 : G.slw > 0 ? .55 : 1;
     G.ts += (tgt - G.ts) * Math.min(1, rdt * (G.bullet ? 10 : 4));
     update(rdt * G.ts);
@@ -59,7 +60,7 @@ refreshHome();
 
 // 启动：挑战链接 > 签到 > 召回
 const h = location.hash;
-if (/debug|demo/.test(h)) window.__o = { G, S, start, startTut, goHome };
+if (/debug|demo|sim/.test(h)) window.__o = { G, D, S, start, startTut, goHome, update, switchRing, learnSkill };
 const ch = /^#c1-/.test(h) ? decode(h) : null;
 sessionStart(ch ? 'challenge' : 'direct');
 addEventListener('hashchange', () => { const c = /^#c1-/.test(location.hash) ? decode(location.hash) : null; if (c && (G.mode === 'idle' || G.mode === 'over')) challengeUI(c); });

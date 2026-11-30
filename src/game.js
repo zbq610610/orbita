@@ -1,7 +1,7 @@
 // 游戏引擎：关卡生成、碰撞、道具、流光、星象事件、教程、自动驾驶（演示用）
 import { G, D, S, TAU, RM, TODAY, SEASON, seasonAt, view, theme, rng, hash, pick, diffOf } from './core.js';
 import { audio, tone, note, arp, sweep, vib, musicOn, musicOff } from './audio.js';
-import { initDirector, feel, tensionAt, omegaFor, directorTick } from './ai/director.js';
+import { initDirector, feel, nearMiss, tensionAt, omegaFor, directorTick, assist } from './ai/director.js';
 import { recSwitch, ghostAt } from './ghost.js';
 import { toast, banner, enterGame, cap, reviveFlow, rushDone, finishTut, hideSkip, glowDirector } from './ui.js';
 import { track } from './metrics.js';
@@ -33,6 +33,7 @@ export function reset(kind, opt = {}) {
   G.rand = rng(seed); G.erand = rng(seed ^ 0x9e3779b9);
   G.spawnAt = G.theta + 1.8;
   initDirector();
+  if (assist() > .05) G.shield = true;
   G.omega = omegaFor(tensionAt(G.theta));
   fx.parts = []; fx.floats = []; fx.trail = [];
   enterGame(kind);
@@ -46,7 +47,7 @@ export function start(kind, opt = {}) {
   else if (kind === 'rush') toast(`疾光 · ${G.dd.n}：60 秒内尽可能多地收集光尘`);
   else if (G.coach) toast('轻触屏幕切换轨道，避开骨白色光障');
   else if (G.det) toast(G.ghost ? `幽灵已就位 · ${G.ghost.self ? '今日最佳' : '对手'} ${G.ghost.score} 分` : 'AI 导演已锁定标准曲线 · 全服同图');
-  else toast(`AI 导演已读取你的节奏画像 · 起始张力 ${D.T.toFixed(2)}`);
+  else toast(G.shield ? 'AI 导演：为你准备了一枚护盾，放轻松' : `AI 导演已读取你的水平 · 起始张力 ${D.T.toFixed(2)}`);
   const lbl = { daily: '今日星图', challenge: '好友挑战', rush: '疾光', zen: '禅境', classic: '经典' }[kind];
   banner(kind === 'daily' || kind === 'challenge' ? G.date : `${G.dd.n} 难度`, lbl);
 }
@@ -58,7 +59,7 @@ export const lethal = o => !o.per || ((G.t + o.ph) % o.per) < o.per * .5;
 
 function pattern() {
   const r = G.rand; let a = G.spawnAt;
-  const T = tensionAt(a), om = omegaFor(T) + .35, sw = om * (.34 - .1 * T);
+  const T = tensionAt(a), om = omegaFor(T) + .35, sw = om * (.34 - .13 * T) * (1 + 1.2 * assist());
   if (G.kind !== 'zen' && a >= G.evA) {
     const e = EVENTS[G.erand() * EVENTS.length | 0];
     G.ev = { id: e.id, a0: a, a1: a + TAU * 1.4 }; G.evQ.push({ a, e });
@@ -114,7 +115,7 @@ export function switchRing() {
   for (const o of G.objs) if (o.k === 'bar' && !o.per && o.ring === old && o.a0 > G.theta && o.a0 - G.theta < 1.6 && o.m == null && (!b || o.a0 < b.a0)) b = o;
   if (b && !G.tut) {
     const m = (b.a0 - G.theta) / G.omega; b.m = m; G.margins.push(m); feel(Math.min(1, Math.max(0, (m - .08) / .45)));
-    if (m < .16) { G.near++; addScore(3); floatTxt('极限 +3', b.ring); tone(note(12), .3, 'sine', .08); }
+    if (m < .16) { nearMiss(); G.near++; addScore(3); floatTxt('极限 +3', b.ring); tone(note(12), .3, 'sine', .08); }
   }
 }
 function feverOn() { G.fever = 5; G.fevers++; banner('共鸣 ' + G.combo, '流光'); arp(8); fx.shake = RM ? 2 : 6; vib([15, 30, 15]); }

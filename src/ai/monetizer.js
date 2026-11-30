@@ -29,6 +29,7 @@ export function decideRevive(c) {
   const canPay = c.dust >= 120;
   let action, reason;
   if (S.games < 2) { action = canPay ? 'dust' : 'none'; reason = '新手保护期：前 2 局不展示广告'; }
+  else if ((m.cool || 0) > 0) { m.cool--; action = canPay ? 'dust' : 'none'; reason = `玩家近期连续拒绝广告 → 暂停推荐（还剩 ${m.cool} 局）`; }
   else if (c.t < 10 && c.score < 20) { action = 'none'; reason = `本局仅 ${c.t.toFixed(0)} 秒，复活价值低 → 不打扰，直接结算`; }
   else if (m.imp >= CAP_DAY || session >= CAP_SESSION) { action = canPay ? 'dust' : 'none'; reason = `${m.imp >= CAP_DAY ? '今日已观看 ' + m.imp + ' 次' : '本次已观看 ' + session + ' 次'} → 疲劳保护，暂停广告`; }
   else if (Date.now() - m.lastAt < COOLDOWN) { action = canPay ? 'both' : 'ad'; reason = '距上次广告不足 75 秒 → 广告降为次要选项'; }
@@ -55,12 +56,14 @@ export function feedback(d, accepted) {
     const p = predict(d.x), lr = .15;
     m.w = m.w.map((w, i) => w + lr * ((accepted ? 1 : 0) - p) * d.x[i]);
     m.decl = accepted ? 0 : m.decl + 1;
+    if (m.decl >= 3) { m.pauses = (m.pauses || 0) + 1; m.cool = [5, 8, 12][Math.min(2, m.pauses - 1)]; m.decl = 2; } // 退避：暂停越来越久，暂停后只再试一次
     if (accepted) m.racc = (m.racc || 0) + 1;
     if (m.log[0]) m.log[0].outcome = accepted ? '接受' : '拒绝';
   }
   save();
 }
 export function impression() { const m = M(); m.imp++; m.total++; m.accepts++; m.lastAt = Date.now(); session++; save(); }
+export function resetSession() { session = 0; } // 仿真用：开始新的会话
 export function stats() {
   const m = M();
   return { total: m.total, today: m.imp, offers: m.offers, accepts: m.accepts, rate: m.offers ? (m.racc || 0) / m.offers : 0, revenue: m.total * ECPM / 1000, w: m.w.map((w, i) => ({ n: NAMES[i], w })), log: m.log };

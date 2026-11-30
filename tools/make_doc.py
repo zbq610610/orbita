@@ -7,6 +7,8 @@ OUT = ROOT / 'docs' / 'submission'; OUT.mkdir(parents=True, exist_ok=True)
 qa = json.loads((ROOT / 'docs/data/qa.json').read_text(encoding='utf-8'))
 pt_path = ROOT / 'docs/data/playtest.json'
 pt = json.loads(pt_path.read_text(encoding='utf-8')) if pt_path.exists() else None
+sim_path = ROOT / 'docs/data/sim.json'
+sim = json.loads(sim_path.read_text(encoding='utf-8')) if sim_path.exists() else None
 E = html.escape
 today = datetime.date.today().isoformat()
 
@@ -44,6 +46,37 @@ qa_rows = ''.join(f'<tr><td>{E(a)}</td><td class="r ok">{E(b)}</td></tr>' for a,
 # ---------- 收益测算 ----------
 views = [2, 3, 4]; ecpms = [30, 50, 80]; dau = 10000
 sens = ''.join('<tr><td>人均每日 {} 次</td>{}</tr>'.format(v, ''.join(f'<td class="r">¥{dau * v * e / 1000:,.0f}</td>' for e in ecpms)) for v in views)
+
+
+# ---------- 仿真实验 ----------
+if sim:
+    names = {'novice': '新手', 'mid': '普通', 'expert': '高手'}
+    def cellrow(sk):
+        a = sim['cells'][f'{sk}_dda']['adapted']; b = sim['cells'][f'{sk}_fixed']['adapted']
+        f = lambda x: f"{x:.0f}s"; p = lambda x: f"{x*100:.0f}%"
+        return (f'<tr><td>{names[sk]}</td><td class="r">{f(a["median_t"])} / {f(b["median_t"])}</td><td class="r">{p(a["early_death"])} / {p(b["early_death"])}</td>'
+                f'<td class="r">{p(a["capped"])} / {p(b["capped"])}</td><td class="r">{p(a["in_band"])} / {p(b["in_band"])}</td></tr>')
+    m = sim['monetizer']
+    mrow = lambda k, n: f'<tr><td>{n}</td><td class="r">30</td><td class="r">{m[k]["offers"]}</td><td><code>{"".join(map(str, m[k]["shown"]))}</code></td></tr>'
+    model = sim['model']
+    simhtml = f'''<p class="tag est">仿真 · 模拟玩家（行为模型为假设），非真人数据</p>
+<p><b>方法：</b>用游戏真实引擎逐帧运行，三种水平的模拟玩家各 {sim["players"]} 人、每人连续玩 {sim["games"]} 局（AI 导演可跨局学习），统计第 5 局起的表现；对照组为「传统线性难度」（难度只随时间上升）。单局上限 {sim["cap"]} 秒。模拟玩家会提前规划切轨时机，时机误差与走神概率按水平设定：新手 误差 {model["novice"]["sd"]*1000:.0f}ms / 走神 {model["novice"]["lapse"]*100:.0f}%，普通 {model["mid"]["sd"]*1000:.0f}ms / {model["mid"]["lapse"]*100:.0f}%，高手 {model["expert"]["sd"]*1000:.0f}ms / {model["expert"]["lapse"]*100:.1f}%。脚本：<code>tools/simulate.py</code>，原始结果：<code>docs/data/sim.json</code>。</p>
+<table><thead><tr><th>玩家水平</th><th class="r">单局时长中位数<br>AI / 线性</th><th class="r">20 秒内阵亡<br>AI / 线性</th><th class="r">撑满 {sim["cap"]} 秒（缺乏挑战）<br>AI / 线性</th><th class="r">落在 30–150 秒区间<br>AI / 线性</th></tr></thead><tbody>{cellrow("novice")}{cellrow("mid")}{cellrow("expert")}</tbody></table>
+<h3>广告策略推演</h3>
+<p>两类脚本化玩家各连续 30 局：「爱看」每次都接受广告复活，「不爱看」每次都拒绝。对照「每次失败都推广告」，AI 变现调度实际弹出的广告复活次数（1 = 弹出，0 = 未弹出）：</p>
+<table><thead><tr><th>玩家</th><th class="r">常规策略</th><th class="r">AI 调度</th><th>逐局</th></tr></thead><tbody>{mrow("likes", "爱看广告")}{mrow("dislikes", "不爱看广告")}</tbody></table>
+<p class="note">前 2 局为新手保护；「爱看」玩家在单次会话看满 4 次后进入疲劳保护；「不爱看」玩家连续拒绝 3 次后暂停推荐，暂停时长逐次加长（5 / 8 / 12 局）。</p>
+<h3>仿真发现的问题与迭代</h3>
+<ol>
+<li><b>AI 导演 v1 会把慢而稳的玩家误判为游刃有余。</b>v1 用「切轨提前量」估计舒适度，而模拟显示：玩家看得到前方光障、会提前规划，所以无论水平高低提前量都差不多，难度因此一路上升。v1 中新手的单局时长反而不如线性难度。→ v2 改为用历次存活时长估计玩家技能（目标约 70 秒），技能决定起点、爬升速度与上限；局内险情时短暂降压。</li>
+<li><b>新手早亡主要来自走神与时机误差，单靠降低难度无效。</b>v2 初版中新手张力明显更低，但 20 秒内阵亡率并未下降。→ 增加「新手辅助」：技能偏低时开局赠送一枚护盾，并放宽连续切轨的间隔。加入后，新手单局时长中位数和早亡率都明显好于线性难度（见上表）。</li>
+<li><b>最高难度对熟练玩家缺乏挑战。</b>→ 高张力段额外加速、收窄连续切轨窗口、提高熟练玩家的张力上限。<b>改进后普通与高手模拟玩家仍有大量对局撑满上限，这是目前已知的不足</b>，下一步是引入更复杂的高阶图案（如三连切、交错脉冲），而不只是加速。</li>
+<li><b>不爱看广告的玩家反而被推送更多。</b>拒绝不计入疲劳，导致一直被推送。→ 增加连续拒绝退避规则。</li>
+</ol>
+<p><b>结论：</b>AI 导演 v2 对新手效果最明显（更少早亡、更长单局）；对熟练玩家，两种方案都还不够有挑战。AI 变现调度在两类玩家身上都把广告复活的弹出次数控制在常规策略的六分之一以内（30 局中 4 次和 5 次）。</p>
+<p class="note">局限：模拟玩家不能代表真实玩家的情绪、学习曲线与审美偏好；本节用于验证机制方向、发现设计缺陷，结论需以真人内测与上线数据校准。</p>'''
+else:
+    simhtml = '<p>（尚未运行仿真）</p>'
 
 loop_svg = '''<svg viewBox="0 0 720 230" role="img" aria-label="商业化闭环">
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f8f72"/></marker></defs>
@@ -94,7 +127,7 @@ code{{font-family:ui-monospace,Menlo,monospace;font-size:9pt;background:var(--pa
 <p>《光轨》是一款单指操作的休闲小游戏：一粒光在两条同心轨道间跃迁，玩家轻触屏幕切换轨道，避开光障、收集光尘。每颗光尘都是五声音阶上的一个音，连续收集形成「共鸣」，旋律随之升高。</p>
 <p>它以广告收益为首要商业目标：用好上手、有节奏感的核心玩法留住用户，用签到、任务、赛季通行证与每日星图提供回访理由，用复活、翻倍、经验加速等<b>玩家主动选择</b>的激励广告变现，用挑战链接与「幽灵对手」驱动分享与新增。</p>
 <div class="box"><b>两个 AI，各管一件事</b><ul>
-<li><b>AI 导演</b>（体验侧）：实时读取每次闪避的反应余量与收集表现，调节速度与关卡密度，让不同水平的玩家都留在心流区间。</li>
+<li><b>AI 导演</b>（体验侧）：根据玩家历次表现估计其水平，决定难度起点、上升速度与上限，局内遇险时短暂降压，让不同水平的玩家都有合适的挑战。</li>
 <li><b>AI 变现调度</b>（收益侧）：在线学习预测玩家是否愿意看广告复活，结合新手保护、疲劳上限与冷却时间，决定是否、以何种方式提供广告，并记录可解释的决策理由。</li></ul></div>
 <h3>本次提交内容</h3>
 <table><tbody>
@@ -123,7 +156,7 @@ code{{font-family:ui-monospace,Menlo,monospace;font-size:9pt;background:var(--pa
 <ol>
 <li><b>玩法同质化</b>：大量 IAA 产品换皮同一套玩法，用户新鲜感短。→ 一指 × 节奏 × 星盘的组合，加上每 14 天轮换规则的赛季（如整个星盘逆时针运行的「逆行季」）。</li>
 <li><b>广告体验粗暴</b>：中途弹窗、强制观看、误触，短期有收益却伤害留存。→ 所有广告由玩家主动点击；任何广告都不在对局中途出现；AI 变现调度在玩家疲劳时主动停推。</li>
-<li><b>难度一刀切</b>：新手被劝退、高手觉得无聊，两头流失。→ AI 导演动态难度 + 四档手动难度 + 跨局玩家画像。</li>
+<li><b>难度一刀切</b>：新手被劝退、高手觉得无聊，两头流失。→ AI 导演按玩家水平动态调节 + 四档手动难度。</li>
 <li><b>分享没有理由</b>：「炫分截图」转化低。→ 分享的是一场可以接着玩的挑战：好友打开链接，在同一张星图上与你的幽灵同场。</li>
 </ol>
 </section>
@@ -157,7 +190,7 @@ code{{font-family:ui-monospace,Menlo,monospace;font-size:9pt;background:var(--pa
 <h3>AI 变现调度</h3>
 <ol>
 <li><b>预测</b>：在线逻辑回归估计玩家接受广告复活的概率 p。特征：接近个人纪录的程度、本局时长、今日已看次数、近期拒绝次数、本次会话已看次数、是否同图挑战。每次玩家接受或拒绝都会更新权重。</li>
-<li><b>护栏优先</b>：新手前 2 局不展示广告；10 秒内的短局不打扰；每日 10 次、单次会话 4 次上限；两次广告至少间隔 75 秒。</li>
+<li><b>护栏优先</b>：新手前 2 局不展示广告；10 秒内的短局不打扰；每日 10 次、单次会话 4 次上限；两次广告至少间隔 75 秒；连续拒绝 3 次后暂停推荐，暂停时长逐次加长。</li>
 <li><b>决策</b>：推荐广告 / 广告与光尘二选一 / 仅光尘 / 不展示。</li>
 <li><b>可解释</b>：每次决策记录理由，如「距最佳仅差 12 分，预测接受率 71% → 推荐广告复活」，可在「菜单 → AI 变现调度日志」查看。</li>
 </ol>
@@ -208,7 +241,9 @@ code{{font-family:ui-monospace,Menlo,monospace;font-size:9pt;background:var(--pa
 <table><thead><tr><th>测试项</th><th class="r">结果</th></tr></thead><tbody>{qa_rows}</tbody></table>
 <h3>8.2 内测用户数据</h3>
 {playtest}
-<h3>8.3 收益测算</h3>
+<h3>8.3 仿真验证与迭代</h3>
+{simhtml}
+<h3>8.4 收益测算</h3>
 <p class="tag est">测算 · 基于假设，非实测</p>
 <p><b>公式：</b>日收益 = DAU × 人均每日完整观看次数 × eCPM ÷ 1000</p>
 <table><thead><tr><th>假设</th><th>取值</th><th>说明</th></tr></thead><tbody>
@@ -224,7 +259,7 @@ code{{font-family:ui-monospace,Menlo,monospace;font-size:9pt;background:var(--pa
 <section>
 <h2>9 AI 创新与技术实现</h2>
 <table><tbody>
-<tr><td>AI 导演</td><td>每次切轨记录反应余量，结合收集与失误更新舒适度（指数滑动平均），目标张力 = 0.12 + 0.72 × 舒适度 + 时间项 + 难度偏移；张力决定速度、光障宽度、切轨窗口与关卡权重。跨局保存玩家画像，复活后自动降压。同图模式锁定标准曲线以保证公平与可复现。</td></tr>
+<tr><td>AI 导演（v2）</td><td>玩家模型：用历次经典模式存活时长在线估计技能值（目标单局约 70 秒）。技能决定张力的起点（0.1 + 0.45·技能）、爬升速度与上限；局内出现极限闪避或复活时短暂降压。张力决定速度、光障宽度、切轨窗口与关卡权重。v1 的问题由仿真发现，见 8.3。同图模式锁定标准曲线以保证公平与可复现。</td></tr>
 <tr><td>AI 变现调度</td><td>见第 4 节；在线逻辑回归 + 规则护栏 + 决策日志。</td></tr>
 <tr><td>幽灵对手</td><td>确定性关卡生成（种子 + 角度域）；挑战码编码切轨角度增量；跨赛季按星图日期取规则，保证复现。</td></tr>
 <tr><td>生成式内容</td><td>二十四节气星图命名与短诗；AI 复盘按本局数据生成称号、分析与建议；预留 OpenAI 兼容大模型接口（经自建代理），失败自动回退本地生成。</td></tr>
