@@ -22,10 +22,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
-      - name: Prepare site
+      - name: Build single-file site
         run: |
+          python3 tools/build.py
           mkdir -p _site
-          cp -r index.html css src _site/
+          cp dist/orbita.html _site/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

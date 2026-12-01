@@ -3,7 +3,7 @@ import { $, G, D, S, save, applySkin } from './core.js';
 import { audio, setMuted, setMusic } from './audio.js';
 import { update, switchRing, dyingTick, fx, start, startTut } from './game.js';
 import { resize, draw } from './render.js';
-import { refreshHome, hudTick, pause, resume, goHome, dailySign, recall, dailyUI, challengeUI, passUI, taskUI, collectUI, menuUI } from './ui.js';
+import { refreshHome, hudTick, pause, resume, goHome, dailySign, recall, dailyUI, challengeUI, passUI, taskUI, collectUI, menuUI, maybeTour } from './ui.js';
 import { decode } from './ghost.js';
 import { learnSkill } from './ai/director.js';
 import { sessionStart, track } from './metrics.js';
@@ -67,5 +67,5 @@ addEventListener('hashchange', () => { const c = /^#c1-/.test(location.hash) ? d
 setTimeout(() => {
   if (ch) { challengeUI(ch); return; }
   if (/demo/.test(h)) { S.tut = true; audio(); start('classic', { auto: true }); return; }
-  if (!dailySign()) recall();
+  if (!dailySign()) { recall(); maybeTour(900); }
 }, 500);

@@ -58,7 +58,12 @@ export function enterGame(kind) {
 export function goHome() {
   document.body.classList.remove('playing', 'tut'); closeAll(); hide('#hud'); hide('#cap'); show('#home');
   G.mode = 'idle'; G.bullet = false; musicOff(); refreshHome();
-  if (S.tut && !S.tour && S.games >= 1) setTimeout(() => { if (G.mode === 'idle' && !layer.firstChild) tourUI(0); }, 500);
+  maybeTour();
+}
+// 主页导览：完成教程、至少打完一局、还没看过时，在主页空闲（无弹层）时出现。打开网站、领完签到、回到主页时都会检查
+export function maybeTour(delay = 600) {
+  if (!(S.tut && !S.tour && S.games >= 1)) return;
+  setTimeout(() => { if ((G.mode === 'idle' || G.mode === 'over') && !document.body.classList.contains('playing') && !layer.firstChild && !$('#tour') && !$('#ad')) tourUI(0); }, delay);
 }
 export function hudTick() {
   const tv = $('#tVal'); if (tv) tv.textContent = D.T.toFixed(2);
@@ -251,7 +256,7 @@ export function dailySign() {
   const m = modal(`<h2>每日签到</h2><p class="sub">连续第 ${streak} 天 · 第 7 天领取 200 光尘${streak < 3 ? ' · 连签 3 天解锁「紫曜」星核' : ''}</p>
   <div class="days">${SIGN.map((v, i) => `<div class="${i < idx ? 'done' : i === idx ? 'now' : ''}">第${i + 1}天<b>${v}</b></div>`).join('')}</div>
   <div class="acts"><button class="btn pri ad" id="sx">看广告 · 领取 ${rw * 2}</button><button class="btn gho" id="s1">领取 ${rw}</button></div>`);
-  const claim = v => { S.streak = streak; S.lastDay = TODAY; S.dust += v; if (streak >= 3 && !S.owned.includes('iris')) S.owned.push('iris'); checkAch({}, ['streak7']); save(); closeAll(); refreshHome(); toast(`签到成功 +${v} 光尘`); setTimeout(recall, 2600); };
+  const claim = v => { S.streak = streak; S.lastDay = TODAY; S.dust += v; if (streak >= 3 && !S.owned.includes('iris')) S.owned.push('iris'); checkAch({}, ['streak7']); save(); closeAll(); refreshHome(); toast(`签到成功 +${v} 光尘`); setTimeout(recall, 2600); maybeTour(900); };
   adOffer('sign');
   m.querySelector('#s1').onclick = () => claim(rw); m.querySelector('#sx').onclick = () => watchAd(`${rw * 2} 光尘`, () => claim(rw * 2), null, 'sign');
   return true;
