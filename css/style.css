@@ -226,3 +226,22 @@ body.tut #toast{top:auto;bottom:200px}
 .tb td{padding:7px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tb .r{text-align:right;font-variant-numeric:tabular-nums}
 .tb .sum td{color:var(--acc);border-bottom:0}
+
+/* 主页导览 */
+#tour{position:fixed;inset:0;z-index:40}
+#tour .spot{position:fixed;box-shadow:0 0 0 200vmax rgba(2,6,5,.74),0 0 0 2px var(--acc),0 0 36px 4px color-mix(in srgb,var(--acc) 55%,transparent);transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),border-radius .45s;pointer-events:none;animation:spotb 2s ease-in-out infinite}
+@keyframes spotb{50%{box-shadow:0 0 0 200vmax rgba(2,6,5,.74),0 0 0 2px var(--acc),0 0 18px 2px color-mix(in srgb,var(--acc) 35%,transparent)}}
+#tour .tcard{position:fixed;width:min(380px,calc(100vw - 24px));background:var(--glass);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);border-radius:22px;padding:18px 20px 14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 24px 60px -16px rgba(0,0,0,.8);transition:top .45s cubic-bezier(.2,.8,.2,1),left .45s cubic-bezier(.2,.8,.2,1)}
+#tour .tcard.in h3,#tour .tcard.in .tb2{animation:cin .6s cubic-bezier(.2,.8,.2,1) both}
+#tour .tcard.in .tb2{animation-delay:.08s}
+#tour h3{margin:6px 0 6px;font-weight:300;font-size:22px;letter-spacing:.06em}
+#tour .tb2{font-size:14px;line-height:1.7;color:#c8d6d0}
+#tour .tt{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:2px}
+#tour .tt b{color:var(--acc);font-weight:500;white-space:nowrap}
+#tour .steps2{display:flex;gap:4px}
+#tour .steps2 i{width:12px;height:2px;border-radius:2px;background:rgba(232,240,236,.18)}
+#tour .steps2 i.d{background:color-mix(in srgb,var(--acc) 55%,transparent)}
+#tour .steps2 i.c{background:var(--acc);width:22px}
+#tour .tacts{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+#tour .tacts .btn{height:42px;padding:0 20px;font-size:14px}
+@media(prefers-reduced-motion:reduce){#tour .spot,#tour .tcard{transition:none;animation:none}}

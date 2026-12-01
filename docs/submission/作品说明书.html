@@ -82,7 +82,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:9pt;background:var(--pal
 <tr><td>道具</td><td>护盾（抵挡一次撞击）、磁吸（吸附两轨光尘）、凝时（放慢时间）</td></tr>
 <tr><td>模式</td><td>经典（无尽）· 疾光（60 秒）· 禅境（无光障）· 今日星图（全服同图）· 好友挑战</td></tr>
 <tr><td>难度</td><td>轻松 / 标准 / 困难 / 极限：速度 ×0.82–×1.4，得分 ×0.8–×1.7；极限在经典 200 分后解锁</td></tr>
-<tr><td>新手教程</td><td>8 个片刻，全部在真实对局中进行；需要操作时进入子弹时间、聚光提示「轻触」；失败即时重来；完成奖励 100 光尘</td></tr>
+<tr><td>新手引导</td><td>两段式。① 玩法教程：8 个片刻，全部在真实对局中进行，需要操作时进入子弹时间、聚光提示「轻触」，失败即时重来，完成奖励 100 光尘。② 主页导览：第一局结束回到主页时，逐项聚光介绍光尘、签到、三种模式的区别、难度、今日星图、通行证、任务、星核购买、赛季与菜单，可跳过、可在菜单重温。</td></tr>
 <tr><td>声音</td><td>原创程序化背景音乐，对局中随张力分层加入乐器；三路音量可调</td></tr>
 </tbody></table>
 </section>
@@ -151,9 +151,9 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:9pt;background:var(--pal
 <section class="nb">
 <h2>8 测试数据与收益测算 <small>实测与测算分开标注</small></h2>
 <h3>8.1 已取得的测试数据</h3>
-<p class="tag real">实测 · 功能与可靠性 · 来源：自动化端到端测试（tests/e2e.py 及本次开发中的专项脚本），Chrome 无头浏览器 · 2026-11-30</p>
+<p class="tag real">实测 · 功能与可靠性 · 来源：自动化端到端测试（tests/e2e.py 及本次开发中的专项脚本），Chrome 无头浏览器 · 2026-12-01</p>
 <p class="note">覆盖屏幕：390×844 手机竖屏、360×640 小屏手机、844×390 手机横屏、768×1024 平板、1280×720 桌面</p>
-<table><thead><tr><th>测试项</th><th class="r">结果</th></tr></thead><tbody><tr><td>新手教程 8 步全部可通关，结束后进入目标模式</td><td class="r ok">通过</td></tr><tr><td>经典模式：AI 导演张力随表现升降，星象事件按时出现</td><td class="r ok">通过</td></tr><tr><td>今日星图：同一天两次运行，生成的光障位置与轨道完全一致（可复现）</td><td class="r ok">通过</td></tr><tr><td>挑战码：编码 → 解码 → 幽灵重放；粘贴链接与打开链接均可识别</td><td class="r ok">通过</td></tr><tr><td>挑战链接进入的新玩家：前 3 个光障出现子弹时间提示</td><td class="r ok">通过</td></tr><tr><td>疾光模式：时间到直接结算，不出现任何广告</td><td class="r ok">通过</td></tr><tr><td>禅境模式、暂停 / 继续 / 结算</td><td class="r ok">通过</td></tr><tr><td>激励广告：完整观看才发放奖励；中途关闭不发放，且计为「未完成」</td><td class="r ok">通过</td></tr><tr><td>新手前 2 局不展示广告（AI 变现调度护栏）</td><td class="r ok">通过</td></tr><tr><td>设置：三路音量实时生效并保存；静音、震动、屏幕震动、省电画质</td><td class="r ok">通过</td></tr><tr><td>通行证、任务、收藏（星核 / 拖尾 / 成就）、菜单各弹层</td><td class="r ok">通过</td></tr><tr><td>单文件离线版双击打开（file://）完整可玩</td><td class="r ok">通过</td></tr><tr><td>上述流程中页面脚本错误数</td><td class="r ok">0</td></tr></tbody></table>
+<table><thead><tr><th>测试项</th><th class="r">结果</th></tr></thead><tbody><tr><td>新手教程 8 步全部可通关，结束后进入目标模式</td><td class="r ok">通过</td></tr><tr><td>主页导览：第一局后自动出现，11 步逐项介绍，手机竖屏与横屏均正常，可跳过与重温</td><td class="r ok">通过</td></tr><tr><td>经典模式：AI 导演张力随表现升降，星象事件按时出现</td><td class="r ok">通过</td></tr><tr><td>今日星图：同一天两次运行，生成的光障位置与轨道完全一致（可复现）</td><td class="r ok">通过</td></tr><tr><td>挑战码：编码 → 解码 → 幽灵重放；粘贴链接与打开链接均可识别</td><td class="r ok">通过</td></tr><tr><td>挑战链接进入的新玩家：前 3 个光障出现子弹时间提示</td><td class="r ok">通过</td></tr><tr><td>疾光模式：时间到直接结算，不出现任何广告</td><td class="r ok">通过</td></tr><tr><td>禅境模式、暂停 / 继续 / 结算</td><td class="r ok">通过</td></tr><tr><td>激励广告：完整观看才发放奖励；中途关闭不发放，且计为「未完成」</td><td class="r ok">通过</td></tr><tr><td>新手前 2 局不展示广告（AI 变现调度护栏）</td><td class="r ok">通过</td></tr><tr><td>设置：三路音量实时生效并保存；静音、震动、屏幕震动、省电画质</td><td class="r ok">通过</td></tr><tr><td>通行证、任务、收藏（星核 / 拖尾 / 成就）、菜单各弹层</td><td class="r ok">通过</td></tr><tr><td>单文件离线版双击打开（file://）完整可玩</td><td class="r ok">通过</td></tr><tr><td>上述流程中页面脚本错误数</td><td class="r ok">0</td></tr></tbody></table>
 <h3>8.2 内测用户数据</h3>
 <p class="tag real">实测 · 真人内测</p>
 <p><b>截至本说明书生成时，尚未开展真人内测，因此这里不填写任何用户数据。</b>数据采集链路已经就绪：</p>

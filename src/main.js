@@ -31,7 +31,7 @@ requestAnimationFrame(loop);
 const stage = $('#c');
 stage.addEventListener('pointerdown', e => { e.preventDefault(); if (G.mode === 'play') switchRing(); });
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || document.getElementById('tour')) return;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); if (G.mode === 'play') switchRing(); else if (G.mode === 'paused') resume(); }
   if (e.code === 'Escape' && G.mode === 'play') pause();
 });

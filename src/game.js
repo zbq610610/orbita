@@ -212,7 +212,7 @@ export const TUT = [
   { t: '漂移光障', s: '有些光障也在移动。看清它的速度，再决定何时跃迁。', setup() { const a = G.theta + 2.3, b = addBar(G.to, a, a + .3, { v: .3 }); addMotes(1 - G.to, a + .4, a + 1.3, 7); return { endF: () => b.a1, need: () => true }; } },
   { t: '道具', s: '护盾抵挡一次撞击 · 磁吸聚拢两轨光尘 · 凝时放慢一切。', setup() { const r0 = G.to, a = G.theta + 2.2; G.objs.push({ k: 'shd', ring: 1 - r0, a }); G.objs.push({ k: 'mag', ring: r0, a: a + .8 }); addMotes(0, a + 1.05, a + 1.6, 5); addMotes(1, a + 1.1, a + 1.6, 4); G.objs.push({ k: 'slo', ring: 1 - r0, a: a + 2.1 }); return { end: a + 2.1, need: () => G.tp >= 2 }; } },
   { t: '流光', s: '共鸣达到 15，进入「流光」：无敌，撞碎光障还能得分。已为你积攒 11 共鸣。', setup() { G.shield = false; G.mag = 0; G.slw = 0; G.combo = 11; const rg = 1 - G.to, a = G.theta + 2.3; addMotes(rg, a, a + .4, 4); addBar(0, a + .75, a + 1.35, { nohint: 1 }); addBar(1, a + .75, a + 1.35, { nohint: 1 }); return { end: a + 1.35, need: () => G.smash >= 1 }; } },
-  { t: 'AI 导演', s: '从现在起，它会读取你的每一次闪避，实时调整节奏、编排星象事件。它不想让你输，只想让你一直留在心流里。', btn: '进入光轨', setup() { glowDirector(); hideSkip(); return { final: true }; } }
+  { t: 'AI 导演', s: '从现在起，它会读取你的每一次闪避，实时调整节奏、编排星象事件。它不想让你输，只想让你一直留在心流里。打完第一局，我们再带你认识主页。', btn: '进入光轨', setup() { glowDirector(); hideSkip(); return { final: true }; } }
 ];
 export function startTut(next) { reset('tut'); G.next = next || null; track('tut_start'); G.tutWait = 1.2; cap(-1, '入轨须知', '一根手指，两条轨道。八个片刻，学会全部。'); tone(note(5), 1, 'sine', .08); }
 function tutSetup() {

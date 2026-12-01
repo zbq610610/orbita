@@ -58,6 +58,7 @@ export function enterGame(kind) {
 export function goHome() {
   document.body.classList.remove('playing', 'tut'); closeAll(); hide('#hud'); hide('#cap'); show('#home');
   G.mode = 'idle'; G.bullet = false; musicOff(); refreshHome();
+  if (S.tut && !S.tour && S.games >= 1) setTimeout(() => { if (G.mode === 'idle' && !layer.firstChild) tourUI(0); }, 500);
 }
 export function hudTick() {
   const tv = $('#tVal'); if (tv) tv.textContent = D.T.toFixed(2);
@@ -310,6 +311,7 @@ export function collectUI(tab = 'skin') {
 export function menuUI() {
   const m = modal(`<h2>菜单</h2><div class="list">
   <button class="item mi" id="mTut"><div class="tx">重温新手教程<small>8 个片刻的交互式教程</small></div></button>
+  <button class="item mi" id="mTour"><div class="tx">主页导览<small>模式区别、难度、星核购买、通行证等功能介绍</small></div></button>
   <button class="item mi" id="mData"><div class="tx">内测数据<small>留存 · 时长 · 广告参与与完成 · 分享，可导出汇总</small></div></button>
   <button class="item mi" id="mMon"><div class="tx">AI 变现调度日志<small>每一次广告决策与理由</small></div></button>
   <button class="item mi" id="mInfo"><div class="tx">设计说明<small>玩法 · AI · 商业化 · 留存 · 传播</small></div></button>
@@ -317,6 +319,7 @@ export function menuUI() {
   </div><p class="foot">光轨 ORBITA · v1.0 · 数据仅保存在本机</p><div class="acts"><button class="btn gho" id="cl">返回</button></div>`);
   m.querySelector('#cl').onclick = closeAll;
   m.querySelector('#mTut').onclick = () => { audio(); startTut(); };
+  m.querySelector('#mTour').onclick = () => { closeAll(); tourUI(0); };
   m.querySelector('#mMon').onclick = monUI; m.querySelector('#mData').onclick = dataUI; m.querySelector('#mInfo').onclick = infoUI;
   m.querySelector('#mSet').onclick = () => settingsUI(menuUI);
 }
@@ -391,4 +394,66 @@ export function dataUI() {
   m.querySelector('#dCopy').onclick = async () => { try { await navigator.clipboard.writeText(exportJSON()); toast('已复制，粘贴发给统计负责人即可'); } catch (e) { toast('浏览器不允许复制，请改用下载'); } };
   m.querySelector('#dDl').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportJSON()], { type: 'application/json' })); a.download = `orbita-${d.id}-${TODAY}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('已开始下载'); } catch (e) { toast('当前环境不支持下载，请改用复制'); } };
   m.querySelector('#dClr').onclick = e => { if (e.target.dataset.ok) { clearMetrics(); toast('已清空'); dataUI(); } else { e.target.dataset.ok = 1; e.target.textContent = '再点一次确认清空（不可恢复）'; } };
+}
+
+/* ---------- 主页导览：第一局结束回到主页后，逐项聚光介绍功能 ---------- */
+function tourSteps() {
+  const cheap = SKINS.filter(k => k.cost && !owned(k)).sort((a, b) => a.cost - b.cost)[0];
+  const skinLine = cheap ? (S.dust >= cheap.cost ? `你现在有 ${fmt(S.dust)} 光尘，已经够买「${cheap.name}」（${cheap.cost}）了。` : `你现在有 ${fmt(S.dust)} 光尘，「${cheap.name}」需要 ${cheap.cost}。`) : '可购买的星核你都已拥有。';
+  return [
+    { sel: '.top .pill.num', t: '光尘', b: '这里的货币。每局收集的光尘都会存进来，用来购买星核（皮肤），或在失败时花 120 光尘复活。' },
+    { sel: '#hStreak', t: '每日签到', b: '每天第一次打开领取光尘，连签 7 天领 200；连签 3 天解锁「紫曜」星核。也可以看广告领双倍，完全自愿。' },
+    { sel: '#seg', t: '三种模式', b: '<div class="tt"><b>经典</b><span>无尽轨道，AI 导演按你的水平调节难度，还会安排星象事件。冲最高分。</span><b>疾光</b><span>60 秒冲刺。撞到光障不会结束，只扣 6 秒；光尘掉落翻倍，适合刷光尘。</span><b>禅境</b><span>没有光障，只有光尘和旋律，不会失败。适合放松，光尘收益减半。</span></div>' },
+    { sel: '#diffs', t: '四档难度', b: '轻松 → 标准 → 困难 → 极限，速度从 ×0.82 到 ×1.4，得分倍率从 ×0.8 到 ×1.7。「极限」在经典模式拿到 200 分后解锁。' },
+    { sel: '#dailyBtn', t: '今日星图', b: '全服每天同一张图，固定标准难度。你今日最佳的幽灵会与你同场；打完可以生成挑战链接，好友打开就和你的幽灵比赛。' },
+    { sel: '#passBtn', t: '通行证', b: '每局都会获得经验，30 级里有光尘、新拖尾和限定星核。每 14 天一个赛季，赛季结束重新开始。' },
+    { sel: '#taskBtn', t: '每日任务', b: '每天 3 个小目标（局数、光尘、共鸣），完成后来这里领取光尘和经验。有红点就说明有奖励没领。' },
+    { sel: '#colBtn', t: '收藏：星核、拖尾、成就', b: `星核就是光的颜色，整个界面会跟着变色：可以用光尘购买，也可以通过签到、通行证或观看广告解锁。${skinLine} 拖尾随通行证解锁，另有 14 项成就。` },
+    { sel: '#season', t: '赛季', b: `现在是「${esc(SEASON.n)}」：${esc(SEASON.d)}。每 14 天换一次规则，比如「逆行季」整个星盘会逆时针转。` },
+    { sel: '#menuBtn', t: '菜单', b: '设置（音乐、音效、震动、画质）、重温教程和本导览、AI 变现调度日志、内测数据都在这里。旁边的按钮是一键静音。' },
+    { sel: '#playBtn', t: '准备好了', b: '选好模式和难度，就从这里开始。', last: true }
+  ];
+}
+export function tourUI(i) {
+  const steps = tourSteps().filter(s => { const e = $(s.sel); return e && e.getBoundingClientRect().width > 0; });
+  if (i >= steps.length) { endTour(true); return; }
+  const st = steps[i], r = $(st.sel).getBoundingClientRect(), pad = 8;
+  let el = $('#tour');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'tour'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '主页导览');
+    el.innerHTML = '<div class="spot"></div><div class="tcard"><div class="steps2"></div><h3></h3><div class="tb2"></div><div class="tacts"><button class="lnk" id="tSkip">跳过导览</button><button class="btn pri" id="tNext">下一步</button></div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('pointerdown', e => e.stopPropagation());
+    addEventListener('keydown', tourKey);
+  }
+  const spot = el.querySelector('.spot');
+  Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px', borderRadius: Math.min(28, (r.height + pad * 2) / 2) + 'px' });
+  const card = el.querySelector('.tcard');
+  card.querySelector('.steps2').innerHTML = steps.map((_, k) => `<i class="${k < i ? 'd' : k === i ? 'c' : ''}"></i>`).join('');
+  card.querySelector('h3').textContent = st.t;
+  card.querySelector('.tb2').innerHTML = st.b;
+  const nx = card.querySelector('#tNext'); nx.textContent = st.last ? '开始游戏' : `下一步 · ${i + 1}/${steps.length}`;
+  card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
+  // 卡片放在目标的上方或下方，水平方向尽量对齐目标并留在屏幕内
+  requestAnimationFrame(() => {
+    const W = innerWidth, H = innerHeight, cw = card.offsetWidth, ch = card.offsetHeight, below = r.top + r.height / 2 < H / 2;
+    let top = below ? r.bottom + pad + 16 : r.top - pad - 16 - ch;
+    top = Math.max(12, Math.min(H - ch - 12, top));
+    const left = Math.max(12, Math.min(W - cw - 12, r.left + r.width / 2 - cw / 2));
+    Object.assign(card.style, { top: top + 'px', left: left + 'px' });
+  });
+  nx.onclick = () => { tone(note(6 + i % 5), .25, 'sine', .05); st.last ? endTour(true, true) : tourUI(i + 1); };
+  el.querySelector('#tSkip').onclick = () => { track('tour_skip', { step: i }); endTour(false); };
+  el.dataset.i = i;
+}
+function tourKey(e) {
+  const el = $('#tour'); if (!el) return;
+  if (e.code === 'Escape') { endTour(false); e.preventDefault(); }
+  else if (e.code === 'Enter' || e.code === 'ArrowRight' || e.code === 'Space') { e.preventDefault(); e.stopPropagation(); el.querySelector('#tNext').click(); }
+}
+function endTour(done, play) {
+  const el = $('#tour'); if (el) el.remove(); removeEventListener('keydown', tourKey);
+  if (!S.tour) { S.tour = true; save(); }
+  if (done) track('tour_done');
+  if (play) { audio(); start(S.sel); }
 }

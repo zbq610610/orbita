@@ -24,6 +24,7 @@ async def main():
                 if st['i']==7: await pg.wait_for_timeout(1500);await shot('a_tutfinal');await pg.click('#tutGo');break
             await pg.wait_for_timeout(40);t+=40
         print('A tut ->',await ev("__o.G.kind"),'S.tut',await ev("__o.S.tut"))
+        await ev("__o.S.tour=true")  # 主页导览另有专项测试
         # B classic autopilot
         await ev("__o.G.auto=true");await pg.wait_for_timeout(20000);await shot('b_classic')
         print('B score',await ev("__o.G.score"),'mode',await ev("__o.G.mode"),'ev',await ev("JSON.stringify(__o.G.ev)"))
