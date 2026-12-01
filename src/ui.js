@@ -321,7 +321,7 @@ export function menuUI() {
   <button class="item mi" id="mMon"><div class="tx">AI 变现调度日志<small>每一次广告决策与理由</small></div></button>
   <button class="item mi" id="mInfo"><div class="tx">设计说明<small>玩法 · AI · 商业化 · 留存 · 传播</small></div></button>
   <button class="item mi" id="mSet"><div class="tx">设置<small>音量 · 震动 · 画面</small></div></button>
-  </div><p class="foot">光轨 ORBITA · v1.0 · 数据仅保存在本机</p><div class="acts"><button class="btn gho" id="cl">返回</button></div>`);
+  </div><p class="foot">光轨 ORBITA · v1.1 · 作者 Yuxuan Jiao · 数据仅保存在本机</p><div class="acts"><button class="btn gho" id="cl">返回</button></div>`);
   m.querySelector('#cl').onclick = closeAll;
   m.querySelector('#mTut').onclick = () => { audio(); startTut(); };
   m.querySelector('#mTour').onclick = () => { closeAll(); tourUI(0); };
