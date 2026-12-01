@@ -2,7 +2,7 @@
 """把 ES Modules 合并为单个 HTML（dist/orbita.html），可直接双击打开、离线运行。
 做法：按依赖顺序拼接各模块，去掉 import / export 关键字，放进同一个严格模式作用域。
 所有模块的顶层名称互不重复（重复会在语法检查时报错）。"""
-import re, pathlib, subprocess, sys
+import re, pathlib, subprocess, sys, os
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ORDER = ['config', 'core', 'metrics', 'audio', 'ai/director', 'ai/monetizer', 'ai/writer', 'ghost', 'game', 'render', 'ui', 'main']
 
@@ -27,5 +27,7 @@ html = (ROOT / 'index.html').read_text(encoding='utf-8')
 css = (ROOT / 'css' / 'style.css').read_text(encoding='utf-8')
 html = html.replace('<link rel="stylesheet" href="css/style.css">', f'<style>\n{css}</style>')
 html = html.replace('<script type="module" src="src/main.js"></script>', '<script>\n' + js.replace('</script', '<\\/script') + '</script>')
+author = os.environ.get('AUTHOR')  # 打包时覆盖菜单里的作者署名
+if author: html = html.replace('作者 Youyang Shang', '作者 ' + author)
 out = ROOT / 'dist' / 'orbita.html'; out.write_text(html, encoding='utf-8')
 print(f'已生成 {out.relative_to(ROOT)}（{out.stat().st_size / 1024:.0f} KB）')

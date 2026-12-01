@@ -11,6 +11,8 @@ sim_path = ROOT / 'docs/data/sim.json'
 sim = json.loads(sim_path.read_text(encoding='utf-8')) if sim_path.exists() else None
 E = html.escape
 today = datetime.date.today().isoformat()
+import os
+AUTHOR = os.environ.get('AUTHOR', 'Youyang Shang')  # 作者署名，打包时可覆盖
 
 def pct(v): return '—' if v is None else f'{v * 100:.1f}%'
 
@@ -289,7 +291,7 @@ cover_html = f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><
 .meta{{font-size:9.5pt;color:#8fa59d;line-height:2}}</style></head><body><div class="cover">
  <div><div class="en">ORBITA</div><h1>光轨</h1><div class="t">一指入轨的商业化小游戏<br>AI 导演实时调律难度，AI 变现调度决定广告时机</div></div>
  <div class="shots"><img src="{M}home.png"><img src="{M}play.png"><img src="{M}result.png"></div>
- <div class="meta"><span style="color:#e8f0ec;font-size:12pt">作者：Yuxuan Jiao</span><br>命题 01 · 以广告收益为核心的商业化小游戏<br>作品说明书 · v1.1 · {today}<br>在线试玩 https://zbq610610.github.io/orbita/<br>源码 https://github.com/zbq610610/orbita<br>离线试玩：解压后双击「光轨-ORBITA.html」</div>
+ <div class="meta"><span style="color:#e8f0ec;font-size:12pt">作者：{E(AUTHOR)}</span><br>命题 01 · 以广告收益为核心的商业化小游戏<br>作品说明书 · v1.1 · {today}<br>在线试玩 https://zbq610610.github.io/orbita/<br>源码 https://github.com/zbq610610/orbita<br>离线试玩：解压后双击「光轨-ORBITA.html」</div>
 </div></body></html>'''
 (OUT / '_cover.html').write_text(cover_html, encoding='utf-8')
 html_path = OUT / '作品说明书.html'
